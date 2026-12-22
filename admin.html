@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#8054d8">
+<title>Admin PLAPI</title>
+<style>
+:root{--p:#8054d8;--ink:#29223a;--bg:#fcfaff;--line:#e3dbf3;--muted:#716b80;--ok:#1f9d6b;--bad:#d6382f;--soft:#f1edff}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;padding-bottom:40px}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:18px}
+main{max-width:760px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.btn{border:1px solid var(--ink);background:#fff;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}
+.btn.p{background:var(--p);border-color:var(--p);color:#fff}.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:6px 11px;font-size:13.5px}.btn:disabled{opacity:.5}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs .btn{flex:1;padding:9px 6px;font-size:14px}.tabs .btn.on{background:var(--ink);color:#fff}
+label{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+textarea{min-height:76px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:700}.chk input{width:auto}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);margin-right:4px}
+.chip.ok{background:#dff5ea;color:var(--ok)}.chip.bad{background:#fde4e2;color:var(--bad)}.chip.wait{background:#fff3d6;color:#9a6a00}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.err{background:#fde4e2;color:var(--bad);padding:10px;border-radius:10px;margin-bottom:10px;font-weight:700}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:20;max-width:90%}
+h2{font-size:17px;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13.5px;margin-top:8px}.kv b{color:var(--muted);font-weight:600}
+a{color:var(--p);word-break:break-all}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<header><h1>Admin PLAPI</h1><button class="btn sm" id="bell" style="margin-left:auto;margin-right:8px">🔔 Notif</button><button class="btn sm" id="logout" hidden>Keluar</button></header>
+<main>
+  <section id="login" class="card" hidden>
+    <h2>Login Admin</h2><p class="muted small">Khusus pengelola PLAPI.</p>
+    <div id="lerr"></div>
+    <label for="u">Username</label><input id="u" autocomplete="username">
+    <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+    <div class="acts"><button class="btn p" id="go">Masuk</button></div>
+  </section>
+  <section id="app" hidden>
+    <div class="tabs"><button class="btn on" data-tab="job">Job</button><button class="btn" data-tab="pelamar">Pelamar <span id="cnt"></span></button><button class="btn" data-tab="anggota">Anggota <span id="mcnt"></span></button><button class="btn" data-tab="bayar">Bayar <span id="pcnt"></span></button></div>
+    <div id="tab-job">
+      <div class="card">
+        <h2 id="ftitle">Tambah Job Baru</h2><div id="ferr"></div>
+        <label>Judul job</label><input id="judul" maxlength="200">
+        <label>Nama brand</label><input id="brand" maxlength="100">
+        <div class="row">
+          <div><label>Untuk</label><select id="untuk"><option value="semua">Creator &amp; Buzzer</option><option value="creator">Creator</option><option value="buzzer">Buzzer</option></select></div>
+          <div><label>Platform</label><select id="platform"><option>TikTok</option><option>Instagram</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>Kategori</label><input id="kategori" placeholder="Beauty, Food…"></div>
+          <div><label>Deadline</label><input id="deadline" type="date"></div>
+        </div>
+        <div class="row">
+          <div><label>Fee (Rp)</label><input id="fee" type="number" inputmode="numeric" min="0"></div>
+          <div><label>Kuota</label><input id="kuota" type="number" inputmode="numeric" min="0"></div>
+        </div>
+        <label>Minimal followers</label><input id="minf" type="number" inputmode="numeric" min="0">
+        <label>Deskripsi</label><textarea id="desk"></textarea>
+        <label>Ketentuan (satu baris satu poin)</label><textarea id="ket"></textarea>
+        <label class="chk"><input type="checkbox" id="barter"> Barter produk</label>
+        <label class="chk"><input type="checkbox" id="aktif" checked> Aktif (tampil di aplikasi)</label>
+        <div class="acts"><button class="btn p" id="save">Simpan Job</button><button class="btn" id="cancel" hidden>Batal edit</button></div>
+      </div>
+      <div id="joblist"></div>
+    </div>
+    <div id="tab-pelamar" hidden>
+      <div class="card"><label style="margin:0 0 4px">Filter status</label>
+        <select id="filter"><option value="">Semua</option><option value="dikirim">Menunggu review</option><option value="diterima">Diterima</option><option value="ditolak">Ditolak</option></select></div>
+      <div id="applist"></div>
+    </div>
+    <div id="tab-bayar" hidden><div id="paylist"></div></div>
+    <div id="tab-anggota" hidden>
+      <div class="card">
+        <label style="margin:0 0 4px">Cari anggota (nama, WA, email)</label><input id="mq" placeholder="Ketik untuk mencari…">
+        <div class="row"><div><label>Tipe</label><select id="mtipe"><option value="">Semua</option><option value="creator">Creator</option><option value="buzzer">Buzzer</option><option value="both">Creator &amp; Buzzer</option></select></div>
+        <div style="align-self:end"><button class="btn block" id="csv" style="width:100%">Unduh CSV</button></div></div>
+        <p class="muted small" id="minfo" style="margin-top:8px"></p>
+      </div>
+      <div id="memlist"></div>
+    </div>
+  </section>
+</main>
+<script>
+const API = (window.PLAPI_API || '').replace(/\/$/, '');
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+const tgl = t => new Date(t).toLocaleString('id-ID', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+let token = sessionStorage.getItem('plapi.admin') || '', jobs = [], apps = [], members = [], proofs = [], earned = [], payouts = [], editing = null;
+
+function toast(m){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+function show(){ $('#login').hidden = !!token; $('#app').hidden = !token; $('#logout').hidden = !token; }
+function logout(){ token = ''; sessionStorage.removeItem('plapi.admin'); show(); }
+async function api(path, opt = {}){
+  if (!API) throw new Error('config.js belum diisi URL Worker');
+  const r = await fetch(API + path, {...opt, headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}});
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && token){ logout(); throw new Error('Sesi habis, silakan login lagi'); }
+  if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+  return d;
+}
+$('#go').onclick = async () => {
+  $('#lerr').innerHTML = ''; $('#go').disabled = true;
+  try {
+    token = (await api('/admin/login', {method:'POST', body:JSON.stringify({username:$('#u').value, password:$('#p').value})})).token;
+    sessionStorage.setItem('plapi.admin', token); $('#p').value = ''; show(); loadAll();
+  } catch (e) { $('#lerr').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+  $('#go').disabled = false;
+};
+$('#p').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click(); });
+$('#logout').onclick = logout;
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+  ['job', 'pelamar', 'anggota', 'bayar'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
+});
+async function loadAll(){
+  try {
+    [jobs, apps, members, proofs, earned, payouts] = await Promise.all([api('/admin/jobs'), api('/admin/applications'), api('/admin/members'), api('/admin/proofs'), api('/admin/earnings'), api('/admin/payouts')]);
+    jobs.forEach(j => j.pelamar = apps.filter(a => a.jobId === j.id).length);
+    renderJobs(); renderApps(); renderMembers(); renderPayouts();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- JOB ---------- */
+const F = ['judul','brand','untuk','platform','kategori','deadline','fee','kuota','minf','desk','ket'];
+function resetForm(){
+  editing = null; F.forEach(k => $('#' + k).value = ''); $('#untuk').value = 'semua'; $('#platform').value = 'TikTok';
+  $('#barter').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
+}
+$('#cancel').onclick = resetForm;
+const body = () => ({judul:$('#judul').value, brand:$('#brand').value, untuk:$('#untuk').value, platform:$('#platform').value, kategori:$('#kategori').value,
+  deadline:$('#deadline').value, fee:$('#fee').value, kuota:$('#kuota').value, minFollowers:$('#minf').value, deskripsi:$('#desk').value, ketentuan:$('#ket').value, barter:$('#barter').checked, aktif:$('#aktif').checked});
+const saveJob = (id, b) => api(id ? '/admin/jobs/' + id : '/admin/jobs', {method:id ? 'PUT' : 'POST', body:JSON.stringify(b)});
+$('#save').onclick = async () => {
+  $('#ferr').innerHTML = '';
+  if (!$('#judul').value.trim() || !$('#brand').value.trim()){ $('#ferr').innerHTML = '<div class="err">Judul dan brand wajib diisi.</div>'; return; }
+  $('#save').disabled = true;
+  try { await saveJob(editing, body()); toast(editing ? 'Job diperbarui' : 'Job ditambahkan'); resetForm(); loadAll(); }
+  catch (e) { $('#ferr').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+  $('#save').disabled = false;
+};
+function renderJobs(){
+  $('#joblist').innerHTML = jobs.length ? jobs.map(j => `<div class="card">
+    <span class="chip ${j.aktif ? 'ok' : 'bad'}">${j.aktif ? 'Aktif' : 'Nonaktif'}</span><span class="chip">${esc(j.untuk)}</span><span class="chip">${esc(j.platform)}</span>
+    <h2 style="margin-top:6px">${esc(j.judul)}</h2>
+    <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers · deadline ${esc(j.deadline)}</div>
+    <div class="small" style="margin-top:4px"><b>${esc(j.pelamar || 0)}</b> pelamar</div>
+    <div class="acts"><button class="btn sm" data-edit="${esc(j.id)}">Edit</button>
+    <button class="btn sm" data-toggle="${esc(j.id)}">${j.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+    <button class="btn sm bad" data-del="${esc(j.id)}">Hapus</button></div></div>`).join('')
+    : '<div class="card muted">Belum ada job. Tambahkan lewat form di atas.</div>';
+}
+$('#joblist').addEventListener('click', async e => {
+  const t = e.target, id = t.dataset.edit || t.dataset.toggle || t.dataset.del; if (!id) return;
+  const j = jobs.find(x => x.id === id); if (!j) return;
+  try {
+    if (t.dataset.edit){
+      editing = id; $('#judul').value = j.judul; $('#brand').value = j.brand; $('#untuk').value = j.untuk; $('#platform').value = j.platform;
+      $('#kategori').value = j.kategori; $('#deadline').value = j.deadline || ''; $('#fee').value = j.fee; $('#kuota').value = j.kuota; $('#minf').value = j.minFollowers;
+      $('#desk').value = j.deskripsi; $('#ket').value = (j.ketentuan || []).join('\n'); $('#barter').checked = !!j.barter; $('#aktif').checked = !!j.aktif;
+      $('#ftitle').textContent = 'Edit Job'; $('#cancel').hidden = false; scrollTo({top:0, behavior:'smooth'});
+    } else if (t.dataset.toggle){
+      await saveJob(id, {...j, aktif:!j.aktif}); toast('Status job diubah'); loadAll();
+    } else {
+      if (!confirm('Hapus job "' + j.judul + '"? Data pelamar tetap tersimpan.')) return;
+      await api('/admin/jobs/' + id, {method:'DELETE'}); toast('Job dihapus'); loadAll();
+    }
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- PELAMAR ---------- */
+function proofHtml(id){
+  const p = proofs.find(x => x.appId === id); if (!p) return '<p class="muted small" style="margin-top:8px">Bukti tugas belum dikirim.</p>';
+  return `<div class="small" style="margin-top:8px"><b>Bukti tugas</b> · ${tgl(p.at)}<br>${safeUrl(p.link) ? `<a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">${esc(p.link)}</a>` : esc(p.link)}<br>${esc(p.note)}${p.hasImage ? `<br><button class="btn sm" data-img="${esc(id)}">Lihat screenshot</button>` : ''}</div>`;
+}
+const ST = {dikirim:['wait','Menunggu review'], diterima:['ok','Diterima'], ditolak:['bad','Ditolak']};
+$('#filter').onchange = renderApps;
+function renderApps(){
+  const f = $('#filter').value, L = apps.filter(a => !f || a.status === f), w = apps.filter(a => a.status === 'dikirim').length;
+  $('#cnt').textContent = w ? '(' + w + ')' : '';
+  $('#applist').innerHTML = L.length ? L.map(a => {
+    const d = a.data || {}, s = a.snap || {}, st = ST[a.status] || ST.dikirim, link = safeUrl(d.link), wa = String(d.wa || '').replace(/\D/g, '');
+    return `<div class="card"><span class="chip ${st[0]}">${st[1]}</span><span class="chip">${esc(d.tipe)}</span>
+    <h2 style="margin-top:6px">${esc(d.nama)}</h2>
+    <div class="muted small">Melamar: ${esc(s.judul)} · ${esc(s.brand)} · ${tgl(a.at)}</div>
+    <div class="kv"><b>WhatsApp</b><span>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">+${esc(wa)}</a>` : '-'}</span>
+    <b>Email</b><span>${esc(d.email)}</span><b>Platform</b><span>${esc(d.platform)}</span>
+    <b>Link</b><span>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>` : esc(d.link)}</span>
+    <b>Followers</b><span>${Number(d.followers || 0).toLocaleString('id-ID')}</span>
+    ${d.gmv != null ? `<b>GMV</b><span>${rp(d.gmv)}</span>` : ''}${d.cart ? `<b>Keranjang kuning</b><span>${esc(d.cart)}</span>` : ''}</div>
+    ${proofHtml(a.id)}
+    <div class="acts"><button class="btn sm ok" data-st="diterima" data-id="${esc(a.id)}">Terima</button>
+    <button class="btn sm bad" data-st="ditolak" data-id="${esc(a.id)}">Tolak</button>
+    <button class="btn sm" data-st="dikirim" data-id="${esc(a.id)}">Reset</button>${earned.some(x => x.appId === a.id) ? '<span class="chip ok">Saldo sudah masuk</span>' : `<button class="btn sm p" data-earn="${esc(a.id)}">💰 Selesai, masuk saldo</button>`}</div></div>`;
+  }).join('') : '<div class="card muted">Belum ada pelamar.</div>';
+}
+$('#applist').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.img){
+    try { const d = await api('/admin/proofs/' + t.dataset.img); if (/^data:image\/jpeg;base64,/.test(d.image || '')){ const i = new Image(); i.src = d.image; i.style.cssText = 'max-width:100%;margin-top:8px'; t.replaceWith(i); } } catch (err) { toast(err.message); }
+    return;
+  }
+  if (t.dataset.earn){
+    const a = apps.find(x => x.id === t.dataset.earn), j = jobs.find(x => x.id === a.jobId);
+    if (!confirm('Tandai selesai dan tambahkan ' + rp(j && j.fee) + ' ke saldo?')) return;
+    try { await api('/admin/earnings', {method:'POST', body:JSON.stringify({appId:a.id})}); toast('Saldo ditambahkan'); loadAll(); } catch (err) { toast(err.message); }
+    return;
+  }
+  if (!t.dataset.st) return;
+  try { await api('/admin/applications/' + t.dataset.id, {method:'PUT', body:JSON.stringify({status:t.dataset.st})}); toast('Status diperbarui'); loadAll(); }
+  catch (err) { toast(err.message); }
+});
+
+/* ---------- PEMBAYARAN ---------- */
+function renderPayouts(){
+  const n = payouts.filter(p => p.status === 'diminta').length;
+  $('#pcnt').textContent = n ? '(' + n + ')' : '';
+  $('#paylist').innerHTML = payouts.length ? payouts.map(p => `<div class="card"><span class="chip ${p.status === 'dibayar' ? 'ok' : 'wait'}">${p.status === 'dibayar' ? 'Sudah dibayar' : 'Menunggu dibayar'}</span>
+    <h2 style="margin-top:6px">${rp(p.amount)} · ${esc(p.nama || 'Tanpa nama')}</h2>
+    <div class="kv"><b>Tujuan</b><span>${esc(p.method)}</span><b>Nomor</b><span>${esc(p.account)}</span><b>Atas nama</b><span>${esc(p.holder)}</span><b>WA</b><span>${esc(p.wa || '-')}</span><b>Diminta</b><span>${tgl(p.at)}</span></div>
+    ${p.status === 'diminta' ? `<div class="acts"><button class="btn sm ok" data-pay="${esc(p.id)}">Sudah Bayar</button></div>` : ''}</div>`).join('') : '<div class="card muted">Belum ada permintaan pencairan.</div>';
+}
+$('#paylist').addEventListener('click', async e => {
+  const id = e.target.dataset.pay; if (!id || !confirm('Pastikan uang sudah ditransfer. Tandai sudah dibayar?')) return;
+  try { await api('/admin/payouts/' + id, {method:'PUT'}); toast('Ditandai sudah dibayar'); loadAll(); } catch (err) { toast(err.message); }
+});
+$('#bell').onclick = async () => {
+  try {
+    if (!token) throw new Error('Login dulu');
+    if (await Notification.requestPermission() !== 'granted') throw new Error('Izin notifikasi ditolak');
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    let s = await reg.pushManager.getSubscription();
+    if (!s){
+      const {key} = await api('/push/key');
+      s = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))});
+    }
+    await api('/admin/push/subscribe', {method:'POST', body:JSON.stringify({endpoint:s.endpoint})});
+    toast('Notifikasi admin aktif');
+  } catch (err) { toast(err.message); }
+};
+setInterval(() => { if (token && !$('#tab-bayar').hidden) loadAll(); }, 30000);
+
+/* ---------- ANGGOTA ---------- */
+const TIPE = {creator:'Creator', buzzer:'Buzzer', both:'Creator & Buzzer'};
+const lengkap = p => ['nama','wa','tiktok','shopee','instagram','threads','tiktokCart','igCart'].every(k => String(p[k] || '').trim());
+function filteredMembers(){
+  const q = $('#mq').value.trim().toLowerCase(), t = $('#mtipe').value;
+  return members.filter(m => (!t || m.tipe === t) && (!q || [m.nama, m.wa, m.email].some(v => String(v || '').toLowerCase().includes(q))));
+}
+function link(label, u){ u = String(u || ''); return !u || u === '-' ? '' : (safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a> ` : ''); }
+function renderMembers(){
+  const L = filteredMembers();
+  $('#mcnt').textContent = members.length ? '(' + members.length + ')' : '';
+  $('#minfo').textContent = L.length + ' dari ' + members.length + ' anggota';
+  $('#memlist').innerHTML = L.length ? L.map(m => {
+    const p = m.profil || {}, mine = apps.filter(a => a.userId === m.id), acc = mine.filter(a => a.status === 'diterima').length, wa = String(m.wa || '').replace(/\D/g, '');
+    return `<div class="card"><span class="chip">${esc(TIPE[m.tipe] || m.tipe)}</span><span class="chip ${lengkap(p) ? 'ok' : 'wait'}">${lengkap(p) ? 'Profil lengkap' : 'Profil belum lengkap'}</span>
+    <h2 style="margin-top:6px">${esc(m.nama)}</h2>
+    <div class="muted small">Daftar ${tgl(m.createdAt)}</div>
+    <div class="kv"><b>WhatsApp</b><span>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">+${esc(wa)}</a>` : '-'}</span>
+    <b>Email</b><span>${esc(m.email)}</span>
+    <b>Sosmed</b><span>${link('TikTok', p.tiktok)}${link('Instagram', p.instagram)}${link('Shopee', p.shopee)}${link('Threads', p.threads)}</span>
+    <b>Keranjang kuning</b><span>TikTok: ${esc(p.tiktokCart || '-')} · IG: ${esc(p.igCart || '-')}</span>
+    ${p.barter ? `<b>Barter</b><span>${esc(p.barter)}</span>` : ''}
+    <b>Lamaran</b><span>${mine.length} (diterima ${acc})</span></div>
+    <div class="acts"><button class="btn sm bad" data-mdel="${esc(m.id)}">Hapus dari daftar</button></div></div>`;
+  }).join('') : '<div class="card muted">Belum ada anggota. Anggota muncul setelah pengguna daftar atau membuka aplikasi versi terbaru.</div>';
+}
+$('#mq').oninput = renderMembers; $('#mtipe').onchange = renderMembers;
+$('#memlist').addEventListener('click', async e => {
+  const id = e.target.dataset.mdel; if (!id) return;
+  const m = members.find(x => x.id === id); if (!m || !confirm('Hapus "' + m.nama + '" dari daftar anggota?')) return;
+  try { await api('/admin/members/' + id, {method:'DELETE'}); toast('Anggota dihapus dari daftar'); loadAll(); } catch (err) { toast(err.message); }
+});
+$('#csv').onclick = () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
+  const rows = [['Nama','Tipe','WhatsApp','Email','TikTok','Instagram','Shopee','Threads','Daftar']].concat(filteredMembers().map(m => {
+    const p = m.profil || {}; return [m.nama, TIPE[m.tipe] || m.tipe, m.wa, m.email, p.tiktok, p.instagram, p.shopee, p.threads, new Date(m.createdAt).toISOString().slice(0, 10)];
+  }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], {type:'text/csv;charset=utf-8'}));
+  a.download = 'anggota-plapi.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+show(); if (token) loadAll();
+</script>
+</body>
+</html>
