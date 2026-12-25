@@ -387,7 +387,7 @@ function normJob(j){
   if (!j || j.id == null) return null;
   const s = v => String(v ?? '').slice(0,600);
   return {id:String(j.id), judul:s(j.judul) || 'Tanpa judul', brand:s(j.brand) || 'Brand', sumber:j.sumber === 'admin' ? 'admin' : 'brand',
-    untuk:['buzzer','semua'].includes(j.untuk) ? j.untuk : 'creator', platform:['Instagram','Shopee'].includes(j.platform) ? j.platform : 'TikTok',
+    untuk:['buzzer','semua'].includes(j.untuk) ? j.untuk : 'creator', platform:['Instagram','Shopee','Facebook','YouTube','Threads'].includes(j.platform) ? j.platform : 'TikTok', minGmv:Math.max(0,+j.minGmv||0),
     kategori:s(j.kategori) || 'Umum', fee:Math.max(0,+j.fee||0), kuota:Math.max(0,+j.kuota||0), minFollowers:Math.max(0,+j.minFollowers||0),
     barter:!!j.barter, deadline:/^\d{4}-\d{2}-\d{2}/.test(j.deadline) ? j.deadline.slice(0,10) : iso(7), deskripsi:s(j.deskripsi),
     ketentuan:Array.isArray(j.ketentuan) ? j.ketentuan.slice(0,12).map(s) : [], createdAt:+j.createdAt || Date.now()};
@@ -463,7 +463,9 @@ const SOC = {
   tiktok:   {nama:'TikTok',    ikon:'', host:/(^|\.)(tiktok\.com)$/i, handle:/tiktok\.com\/@([A-Za-z0-9._]+)/i, contoh:'https://www.tiktok.com/@namakamu'},
   shopee:   {nama:'Shopee',    ikon:'', host:/(^|\.)(shopee\.[a-z.]+|shp\.ee)$/i, handle:/shopee\.[a-z.]+\/(?!(?:product|search|shop|m|cart|user)\b)([A-Za-z0-9._\-]+)/i, contoh:'https://shopee.co.id/namatoko'},
   instagram:{nama:'Instagram', ikon:'', host:/(^|\.)(instagram\.com|instagr\.am)$/i, handle:/instagram\.com\/(?!(?:p|reel|reels|stories|explore|tv)\b)([A-Za-z0-9._]+)/i, contoh:'https://www.instagram.com/namakamu'},
-  threads:{nama:'Threads', ikon:'', host:/(^|\.)threads\.(net|com)$/i, handle:/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/i, contoh:'https://www.threads.net/@namakamu'}
+  threads:{nama:'Threads', ikon:'', host:/(^|\.)threads\.(net|com)$/i, handle:/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/i, contoh:'https://www.threads.net/@namakamu'},
+  facebook:{nama:'Facebook', ikon:'', host:/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)$/i, handle:/facebook\.com\/(?!(?:share|profile\.php|watch|reel|groups)\b)([A-Za-z0-9.]+)/i, contoh:'https://www.facebook.com/namakamu'},
+  youtube:{nama:'YouTube', ikon:'', host:/(^|\.)(youtube\.com|youtu\.be)$/i, handle:/youtube\.com\/@([A-Za-z0-9._\-]+)/i, contoh:'https://www.youtube.com/@namakamu'}
 };
 function normUrl(v){
   v = String(v || '').trim();
@@ -720,7 +722,7 @@ function tabJob(u){
   return `<div class="pagehead"><div><h1>Job Running </h1><div class="muted">Campaign yang sedang buka untuk ${TIPE[u.tipe].nama}</div></div></div>
     ${Source.isDemo() ? '<div class="note">Ini job <b>contoh</b> untuk tampilan. Job asli muncul setelah PLAPI tersambung ke aplikasi brand.</div>' : ''}
     <div class="filters"><div class="field"><input id="q" type="search" placeholder=" Cari job atau brand…" value="${esc(F.q)}" aria-label="Cari"></div>
-      <div class="seg">${[['','Semua'],['TikTok','TikTok'],['Instagram','Instagram']].map(([k,l]) => `<button class="${F.plat===k?'on':''}" data-act="plat" data-id="${k}">${l}</button>`).join('')}</div>
+      <div class="seg">${['','TikTok','Instagram','Shopee','Facebook','YouTube','Threads'].map(k => [k, k || 'Semua']).map(([k,l]) => `<button class="${F.plat===k?'on':''}" data-act="plat" data-id="${k}">${l}</button>`).join('')}</div>
       <div class="field"><select data-sort aria-label="Urutkan"><option value="baru" ${F.sort==='baru'?'selected':''}>Terbaru</option><option value="fee" ${F.sort==='fee'?'selected':''}>Fee tertinggi</option><option value="dl" ${F.sort==='dl'?'selected':''}>Deadline terdekat</option></select></div></div>
     <div class="jobs" id="joblist">${jobListHTML(u)}</div>`;
 }
@@ -764,7 +766,7 @@ function tabSaya(u){
       const reportForm = a.status === 'diterima' && mats.length && !report.status ? `<form data-form="report" data-id="${esc(a.id)}" class="card flat" style="margin-top:12px">
         <h3 style="font-size:18px;margin-bottom:10px">REPORT</h3>
         <p class="hint" style="margin-bottom:10px">Isi laporan sesuai materi dan instruksi brand.</p>
-        <div class="field"><label>${platform==='shopee'?'Username Shopee':platform==='instagram'?'Username Instagram':'Username TikTok'}</label><input name="username" required placeholder="@username"></div>
+        <div class="field"><label>Username ${esc(a.snap?.platform || 'TikTok')}</label><input name="username" required placeholder="@username"></div>
         ${!isTaskEngagement ? `<div class="field"><label>Link posting</label><input name="postLink" type="url" placeholder="https://..." required></div>` : `<div class="field"><label>Screenshot pengerjaan (wajib)</label><input name="proof" type="file" accept="image/*" required></div>`}
         <div class="field"><label>Keterangan tambahan</label><textarea name="note" rows="2" placeholder="Keterangan jika diperlukan"></textarea></div>
         <button class="btn primary block">Kirim Report</button></form>` : report.status ? `<div class="note">Report: <b>${esc(report.statusLabel || report.status)}</b></div>` : '';
@@ -783,7 +785,7 @@ function portalView(u, j){
   const left = `<div class="card"><div class="job-h"><div class="bav" style="background:${bavColor(j.brand)}">${esc(initial(j.brand))}</div><div class="t"><small>${j.sumber==='admin'?' Job dari admin':' Dari brand'} · ${esc(j.brand)}</small><h2 style="font-size:24px;line-height:1.2">${esc(j.judul)}</h2></div></div>
     <div class="chips" style="margin:14px 0"><span class="chip ${j.platform==='TikTok'?'dark':'lilac'}">${j.platform}</span><span class="chip ${j.untuk==='creator'?'sky':'orange'}">${TIPE[j.untuk]?.nama || 'Creator & Buzzer'}</span><span class="chip">${esc(j.kategori)}</span>${j.barter?'<span class="chip lilac"> Barter produk</span>':''}</div>
     <p>${esc(j.deskripsi)}</p>
-    <div class="kv"><div><span>Fee</span>${rp(j.fee)}</div><div><span>Batas pendaftaran</span>${tgl(j.deadline)} · ${s.txt}</div>${j.kuota?`<div><span>Kuota</span>${num(j.kuota)} orang</div>`:''}${j.minFollowers?`<div><span>Minimal followers</span>${num(j.minFollowers)}</div>`:''}</div>
+    <div class="kv"><div><span>Fee</span>${rp(j.fee)}</div><div><span>Batas pendaftaran</span>${tgl(j.deadline)} · ${s.txt}</div>${j.kuota?`<div><span>Kuota</span>${num(j.kuota)} orang</div>`:''}${j.minGmv?`<div><span>Minimal GMV</span>${rp(j.minGmv)}</div>`:''}${j.minFollowers?`<div><span>Minimal followers</span>${num(j.minFollowers)}</div>`:''}</div>
     ${j.ketentuan.length ? `<b>Ketentuan</b><ul class="rules">${j.ketentuan.map(k => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}
     ${j.barter && p.barter === 'Tidak' ? '<div class="note" style="margin:14px 0 0"> Job ini memakai barter produk, sedangkan di profil kamu menjawab <b>tidak menerima barter</b>.</div>' : ''}</div>`;
   let right;
@@ -791,15 +793,15 @@ function portalView(u, j){
   else if (a) right = `<div class="card success"><div class="em"></div><h2>Kamu sudah mengambil job ini</h2><div style="margin:12px 0">${statusChip(a)}</div><button class="btn" data-act="tab" data-id="saya">Lihat Job Saya</button></div>`;
   else if (s.ended) right = '<div class="card success"><div class="em">⏰</div><h2>Job sudah ditutup</h2></div>';
   else {
-    const ig = j.platform === 'Instagram', kind = ig ? 'instagram' : 'tiktok', link = p[kind] && p[kind] !== '-' ? p[kind] : '';
+    const kind = j.platform.toLowerCase(), hasCart = kind === 'tiktok' || kind === 'shopee', link = p[kind] && p[kind] !== '-' ? p[kind] : '';
     right = `<div class="card"><h2 style="font-size:22px;margin-bottom:12px">Isi data pengambilan job</h2>
       <form data-form="ambil" data-id="${esc(j.id)}" novalidate><div id="err"></div>
       <div class="field"><label>Nama</label><input type="text" name="nama" value="${esc(p.nama)}" readonly></div>
       <div class="field"><label>No. WhatsApp<span class="lock"> hanya admin yang melihat</span></label><input type="text" value="+${esc(p.wa)}" readonly></div>
-      <div class="field"><label for="f_link">Link ${ig?'Instagram':'TikTok'}</label><input id="f_link" name="link" type="text" inputmode="url" data-social="${kind}" value="${esc(link)}" placeholder="${SOC[kind].contoh}" autocapitalize="off"><div id="pv_${kind}">${preview(kind, link)}</div></div>
+      <div class="field"><label for="f_link">Link ${j.platform}</label><input id="f_link" name="link" type="text" inputmode="url" data-social="${kind}" value="${esc(link)}" placeholder="${SOC[kind].contoh}" autocapitalize="off"><div id="pv_${kind}">${preview(kind, link)}</div></div>
       <div class="field"><label for="f_fol">Followers</label><input id="f_fol" name="followers" type="number" inputmode="numeric" min="0" placeholder="contoh: 12500"></div>
-      ${!ig && j.untuk === 'creator' ? '<div class="field"><label for="f_gmv">GMV (Rp)</label><input id="f_gmv" name="gmv" type="number" inputmode="numeric" min="0" placeholder="contoh: 5000000"><div class="hint">Isi 0 jika belum ada.</div></div>' : ''}
-      ${!ig ? `<div class="field"><span class="lbl">Keranjang kuning</span>${cartPills('cart', p.tiktokCart)}</div>` : ''}
+      ${(hasCart && j.untuk === 'creator') || j.minGmv > 0 ? '<div class="field"><label for="f_gmv">GMV (Rp)</label><input id="f_gmv" name="gmv" type="number" inputmode="numeric" min="0" placeholder="contoh: 5000000"><div class="hint">Isi 0 jika belum ada.</div></div>' : ''}
+      ${hasCart ? `<div class="field"><span class="lbl">Keranjang kuning</span>${cartPills('cart', kind === 'tiktok' ? p.tiktokCart : '')}</div>` : ''}
       <label class="agree"><input type="checkbox" name="bersedia"><span>Saya bersedia mengikuti job ini sesuai ketentuan brand.</span></label>
       <button class="btn primary block" style="margin-top:18px">Kirim & Ambil Job </button></form></div>`;
   }
@@ -963,18 +965,19 @@ document.addEventListener('submit', async e => {
   } else if (kind === 'ambil'){
     const j = jobs.find(x => x.id === e.target.dataset.id); if (!j || !u) return;
     if (appOf(u, j.id)) return; if (sisa(j.deadline).ended) return err('Job ini sudah ditutup.');
-    const ig = j.platform === 'Instagram', k = ig ? 'instagram' : 'tiktok', m = checkLink(k, f.link, false);
+    const k = j.platform.toLowerCase(), hasCart = k === 'tiktok' || k === 'shopee', m = checkLink(k, f.link, false);
     if (m) return err(`Link ${SOC[k].nama}: ${m}`);
     const fol = Number(f.followers);
     if (f.followers === '' || !Number.isFinite(fol) || fol < 0) return err('Isi jumlah followers kamu.');
     if (fol < j.minFollowers) return err(`Followers belum memenuhi syarat. Minimal ${num(j.minFollowers)}.`);
-    const needGmv = !ig && j.untuk === 'creator';
+    const needGmv = (hasCart && j.untuk === 'creator') || j.minGmv > 0;
     if (needGmv && (f.gmv === '' || !(Number(f.gmv) >= 0))) return err('Isi GMV kamu (0 jika belum ada).');
-    if (!ig && !f.cart) return err('Pilih keranjang kuning: ada atau tidak ada.');
+    if (needGmv && Number(f.gmv) < j.minGmv) return err(`GMV belum memenuhi syarat. Minimal ${rp(j.minGmv)}.`);
+    if (hasCart && !f.cart) return err('Pilih keranjang kuning: ada atau tidak ada.');
     if (!f.bersedia) return err('Centang dulu pernyataan bersedia mengikuti job ini.');
     const app = {id:uid(), userId:u.id, jobId:j.id, status:'dikirim', at:Date.now(), sync:'pending', justSent:true,
       snap:{judul:j.judul, brand:j.brand, fee:j.fee, platform:j.platform, untuk:j.untuk},
-      data:{nama:u.profil.nama, wa:u.profil.wa, email:u.email, tipe:u.tipe, platform:j.platform, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, link:normUrl(f.link), followers:fol, ...(needGmv ? {gmv:Number(f.gmv)} : {}), ...(!ig ? {cart:f.cart} : {}), bersedia:true}};
+      data:{nama:u.profil.nama, wa:u.profil.wa, email:u.email, tipe:u.tipe, platform:j.platform, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, link:normUrl(f.link), followers:fol, ...(needGmv ? {gmv:Number(f.gmv)} : {}), ...(hasCart ? {cart:f.cart} : {}), bersedia:true}};
     db.apps.push(app); save(); render(); scrollTo(0,0);
     toast('Pendaftaran terkirim! Mohon ditunggu, materi sedang disiapkan brand. Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin.');
     try { if (await Source.submit(app)) app.sync = 'terkirim'; } catch {} save();
