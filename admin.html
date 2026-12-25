@@ -197,10 +197,11 @@ const ST = {dikirim:['wait','Menunggu review'], diterima:['ok','Diterima'], dito
 $('#filter').onchange = renderApps;
 let openMat = null;
 const MAT = [['link','Link materi / Google Drive'],['teks','Caption / teks video / komen'],['produk','Link produk'],['keterangan','Keterangan tambahan']];
+const matBlock = (m, i) => `<div data-matblock><p><b>Materi ${i+1}</b></p>${MAT.map(([k, label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}</div>`;
 function matForm(a){
-  const m = (Array.isArray(a.materials) && a.materials[0]) || {};
-  return `<div class="card" style="margin-top:10px"><b>Materi untuk pelamar</b>${MAT.map(([k, label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}
-    <button class="btn sm p" data-msave="${esc(a.id)}">Kirim materi</button></div>`;
+  const L = Array.isArray(a.materials) && a.materials.length ? a.materials : [{}];
+  return `<div class="card" style="margin-top:10px"><b>Materi untuk pelamar</b><div data-matlist>${L.map(matBlock).join('')}</div>
+    <button class="btn sm" data-madd="1">+ Tambah materi</button> <button class="btn sm p" data-msave="${esc(a.id)}">Kirim materi</button></div>`;
 }
 function renderApps(){
   const f = $('#filter').value, L = apps.filter(a => !f || a.status === f), w = apps.filter(a => a.status === 'dikirim').length;
@@ -234,16 +235,26 @@ $('#applist').addEventListener('click', async e => {
     return;
   }
   if (t.dataset.mopen){ openMat = openMat === t.dataset.mopen ? null : t.dataset.mopen; renderApps(); return; }
+  if (t.dataset.madd){
+    const list = t.parentElement.querySelector('[data-matlist]');
+    if (list.children.length >= 5){ toast('Maksimal 5 materi'); return; }
+    list.insertAdjacentHTML('beforeend', matBlock({}, list.children.length));
+    return;
+  }
   if (t.dataset.msave){
-    const id = t.dataset.msave, a = apps.find(x => x.id === id), m = {};
-    t.parentElement.querySelectorAll('[data-mat]').forEach(el => m[el.dataset.mat] = el.value.trim());
-    if (!m.link && !m.teks){ toast('Isi minimal link materi atau teks'); return; }
+    const id = t.dataset.msave;
+    const mats = [...t.parentElement.querySelectorAll('[data-matblock]')].map(block => {
+      const m = {};
+      block.querySelectorAll('[data-mat]').forEach(el => m[el.dataset.mat] = el.value.trim());
+      return m;
+    }).filter(m => Object.values(m).some(Boolean));
+    if (!mats.length || mats.some(m => !m.link && !m.teks)){ toast('Tiap materi minimal isi link atau teks'); return; }
     t.disabled = true;
     try {
-      await api('/admin/applications/' + id, {method:'PUT', body:JSON.stringify({status:'diterima', materials:[m, ...(a.materials || []).slice(1)]})});
+      await api('/admin/applications/' + id, {method:'PUT', body:JSON.stringify({status:'diterima', materials:mats})});
       await loadAll();
       const saved = apps.find(x => x.id === id);
-      if (saved?.materials?.length){ openMat = null; renderApps(); toast('Materi terkirim'); }
+      if (saved?.materials?.length === mats.length){ openMat = null; renderApps(); toast('Materi terkirim'); }
       else alert('Materi BELUM tersimpan: server (Worker) belum mendukung materi.');
     } catch (err) { toast(err.message); }
     t.disabled = false;
