@@ -188,6 +188,13 @@ function proofHtml(id){
 }
 const ST = {dikirim:['wait','Menunggu review'], diterima:['ok','Diterima'], ditolak:['bad','Ditolak']};
 $('#filter').onchange = renderApps;
+let openMat = null;
+const MAT = [['link','Link materi / Google Drive'],['teks','Caption / teks video / komen'],['produk','Link produk'],['keterangan','Keterangan tambahan']];
+function matForm(a){
+  const m = (Array.isArray(a.materials) && a.materials[0]) || {};
+  return `<div class="card" style="margin-top:10px"><b>Materi untuk pelamar</b>${MAT.map(([k, label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}
+    <button class="btn sm p" data-msave="${esc(a.id)}">Kirim materi</button></div>`;
+}
 function renderApps(){
   const f = $('#filter').value, L = apps.filter(a => !f || a.status === f), w = apps.filter(a => a.status === 'dikirim').length;
   $('#cnt').textContent = w ? '(' + w + ')' : '';
@@ -204,7 +211,7 @@ function renderApps(){
     ${proofHtml(a.id)}
     <div class="acts"><button class="btn sm ok" data-st="diterima" data-id="${esc(a.id)}">Terima</button>
     <button class="btn sm bad" data-st="ditolak" data-id="${esc(a.id)}">Tolak</button>
-    <button class="btn sm" data-st="dikirim" data-id="${esc(a.id)}">Reset</button>${earned.some(x => x.appId === a.id) ? '<span class="chip ok">Saldo sudah masuk</span>' : `<button class="btn sm p" data-earn="${esc(a.id)}">💰 Selesai, masuk saldo</button>`}</div></div>`;
+    <button class="btn sm" data-st="dikirim" data-id="${esc(a.id)}">Reset</button>${a.status === 'diterima' ? `<button class="btn sm" data-mopen="${esc(a.id)}">📂 Materi${a.materials?.length ? ' ✓' : ''}</button>` : ''}${earned.some(x => x.appId === a.id) ? '<span class="chip ok">Saldo sudah masuk</span>' : `<button class="btn sm p" data-earn="${esc(a.id)}">💰 Selesai, masuk saldo</button>`}</div>${openMat === a.id && a.status === 'diterima' ? matForm(a) : ''}</div>`;
   }).join('') : '<div class="card muted">Belum ada pelamar.</div>';
 }
 $('#applist').addEventListener('click', async e => {
@@ -219,8 +226,24 @@ $('#applist').addEventListener('click', async e => {
     try { await api('/admin/earnings', {method:'POST', body:JSON.stringify({appId:a.id})}); toast('Saldo ditambahkan'); loadAll(); } catch (err) { toast(err.message); }
     return;
   }
+  if (t.dataset.mopen){ openMat = openMat === t.dataset.mopen ? null : t.dataset.mopen; renderApps(); return; }
+  if (t.dataset.msave){
+    const id = t.dataset.msave, a = apps.find(x => x.id === id), m = {};
+    t.parentElement.querySelectorAll('[data-mat]').forEach(el => m[el.dataset.mat] = el.value.trim());
+    if (!m.link && !m.teks){ toast('Isi minimal link materi atau teks'); return; }
+    t.disabled = true;
+    try {
+      await api('/admin/applications/' + id, {method:'PUT', body:JSON.stringify({status:'diterima', materials:[m, ...(a.materials || []).slice(1)]})});
+      await loadAll();
+      const saved = apps.find(x => x.id === id);
+      if (saved?.materials?.length){ openMat = null; renderApps(); toast('Materi terkirim'); }
+      else alert('Materi BELUM tersimpan: server (Worker) belum mendukung materi.');
+    } catch (err) { toast(err.message); }
+    t.disabled = false;
+    return;
+  }
   if (!t.dataset.st) return;
-  try { await api('/admin/applications/' + t.dataset.id, {method:'PUT', body:JSON.stringify({status:t.dataset.st})}); toast('Status diperbarui'); loadAll(); }
+  try { await api('/admin/applications/' + t.dataset.id, {method:'PUT', body:JSON.stringify({status:t.dataset.st})}); toast('Status diperbarui'); if (t.dataset.st === 'diterima') openMat = t.dataset.id; loadAll(); }
   catch (err) { toast(err.message); }
 });
 
