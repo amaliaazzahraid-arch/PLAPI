@@ -56,7 +56,7 @@ a{color:var(--p);word-break:break-all}
         <label>Nama brand</label><input id="brand" maxlength="100">
         <div class="row">
           <div><label>Untuk</label><select id="untuk"><option value="semua">Creator &amp; Buzzer</option><option value="creator">Creator</option><option value="buzzer">Buzzer</option></select></div>
-          <div><label>Platform</label><select id="platform"><option>TikTok</option><option>Instagram</option></select></div>
+          <div><label>Platform</label><select id="platform"><option>TikTok</option><option>Instagram</option><option>Shopee</option><option>Facebook</option><option>YouTube</option><option>Threads</option></select></div>
         </div>
         <div class="row">
           <div><label>Kategori</label><input id="kategori" placeholder="Beauty, Food…"></div>
@@ -67,6 +67,7 @@ a{color:var(--p);word-break:break-all}
           <div><label>Kuota</label><input id="kuota" type="number" inputmode="numeric" min="0"></div>
         </div>
         <label>Minimal followers</label><input id="minf" type="number" inputmode="numeric" min="0">
+        <label>Minimal GMV (Rp)</label><input id="mingmv" type="number" inputmode="numeric" min="0">
         <label>Deskripsi</label><textarea id="desk"></textarea>
         <label>Ketentuan (satu baris satu poin)</label><textarea id="ket"></textarea>
         <label class="chk"><input type="checkbox" id="barter"> Barter produk</label>
@@ -135,20 +136,26 @@ async function loadAll(){
 }
 
 /* ---------- JOB ---------- */
-const F = ['judul','brand','untuk','platform','kategori','deadline','fee','kuota','minf','desk','ket'];
+const F = ['judul','brand','untuk','platform','kategori','deadline','fee','kuota','minf','mingmv','desk','ket'];
 function resetForm(){
   editing = null; F.forEach(k => $('#' + k).value = ''); $('#untuk').value = 'semua'; $('#platform').value = 'TikTok';
   $('#barter').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
 }
 $('#cancel').onclick = resetForm;
 const body = () => ({judul:$('#judul').value, brand:$('#brand').value, untuk:$('#untuk').value, platform:$('#platform').value, kategori:$('#kategori').value,
-  deadline:$('#deadline').value, fee:$('#fee').value, kuota:$('#kuota').value, minFollowers:$('#minf').value, deskripsi:$('#desk').value, ketentuan:$('#ket').value, barter:$('#barter').checked, aktif:$('#aktif').checked});
+  deadline:$('#deadline').value, fee:$('#fee').value, kuota:$('#kuota').value, minFollowers:$('#minf').value, minGmv:$('#mingmv').value, deskripsi:$('#desk').value, ketentuan:$('#ket').value, barter:$('#barter').checked, aktif:$('#aktif').checked});
 const saveJob = (id, b) => api(id ? '/admin/jobs/' + id : '/admin/jobs', {method:id ? 'PUT' : 'POST', body:JSON.stringify(b)});
 $('#save').onclick = async () => {
   $('#ferr').innerHTML = '';
   if (!$('#judul').value.trim() || !$('#brand').value.trim()){ $('#ferr').innerHTML = '<div class="err">Judul dan brand wajib diisi.</div>'; return; }
   $('#save').disabled = true;
-  try { await saveJob(editing, body()); toast(editing ? 'Job diperbarui' : 'Job ditambahkan'); resetForm(); loadAll(); }
+  try {
+    const sent = body(), id = editing;
+    await saveJob(id, sent); resetForm(); await loadAll();
+    const j = jobs.find(x => id ? x.id === id : x.judul === sent.judul && x.brand === sent.brand && x.platform === sent.platform && Number(x.minGmv || 0) === Number(sent.minGmv || 0));
+    if (j && j.platform === sent.platform && Number(j.minGmv || 0) === Number(sent.minGmv || 0)) toast(id ? 'Job diperbarui' : 'Job ditambahkan');
+    else alert('Job tersimpan, tetapi server (Worker) tidak menyimpan platform atau minimal GMV dengan benar. Cek daftar job.');
+  }
   catch (e) { $('#ferr').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
   $('#save').disabled = false;
 };
@@ -156,7 +163,7 @@ function renderJobs(){
   $('#joblist').innerHTML = jobs.length ? jobs.map(j => `<div class="card">
     <span class="chip ${j.aktif ? 'ok' : 'bad'}">${j.aktif ? 'Aktif' : 'Nonaktif'}</span><span class="chip">${esc(j.untuk)}</span><span class="chip">${esc(j.platform)}</span>
     <h2 style="margin-top:6px">${esc(j.judul)}</h2>
-    <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers · deadline ${esc(j.deadline)}</div>
+    <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers${j.minGmv > 0 ? ' · min GMV ' + rp(j.minGmv) : ''} · deadline ${esc(j.deadline)}</div>
     <div class="small" style="margin-top:4px"><b>${esc(j.pelamar || 0)}</b> pelamar</div>
     <div class="acts"><button class="btn sm" data-edit="${esc(j.id)}">Edit</button>
     <button class="btn sm" data-toggle="${esc(j.id)}">${j.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -169,7 +176,7 @@ $('#joblist').addEventListener('click', async e => {
   try {
     if (t.dataset.edit){
       editing = id; $('#judul').value = j.judul; $('#brand').value = j.brand; $('#untuk').value = j.untuk; $('#platform').value = j.platform;
-      $('#kategori').value = j.kategori; $('#deadline').value = j.deadline || ''; $('#fee').value = j.fee; $('#kuota').value = j.kuota; $('#minf').value = j.minFollowers;
+      $('#kategori').value = j.kategori; $('#deadline').value = j.deadline || ''; $('#fee').value = j.fee; $('#kuota').value = j.kuota; $('#minf').value = j.minFollowers; $('#mingmv').value = j.minGmv || '';
       $('#desk').value = j.deskripsi; $('#ket').value = (j.ketentuan || []).join('\n'); $('#barter').checked = !!j.barter; $('#aktif').checked = !!j.aktif;
       $('#ftitle').textContent = 'Edit Job'; $('#cancel').hidden = false; scrollTo({top:0, behavior:'smooth'});
     } else if (t.dataset.toggle){
