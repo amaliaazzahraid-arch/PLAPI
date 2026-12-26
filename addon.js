@@ -112,7 +112,6 @@
     const add = (text, fn, cls) => { const b = document.createElement('button'); b.textContent = text; b.className = cls || ''; b.onclick = fn; box.appendChild(b); };
     if (ask) add('🔔 Aktifkan notifikasi HP', async () => { await Notification.requestPermission(); draw(); });
     add('💰 Saldo & pencairan', () => openWallet(u));
-    if (mine.length) add('📤 Kirim bukti tugas', () => openProof(mine));
     if (job) add('TUGAS! ' + job.judul + ' · Fee ' + rp(job.fee) + ' ›', () => bukaPortal(job.id), 'tugas');
   }
   setInterval(draw, 1500); draw();
