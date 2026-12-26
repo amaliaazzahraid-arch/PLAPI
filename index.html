@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PLAPI — Aplikasi Mobile</title>
+<meta name="description" content="PLAPI: platform creator dan buzzer Indonesia untuk mendapat job dari brand, lengkap dengan notifikasi campaign baru.">
+<meta name="theme-color" content="#8054d8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+@font-face{font-family:'Fredoka';src:url(fonts/fredoka.woff2) format('woff2');font-weight:300 700;font-display:swap}
+@font-face{font-family:'Nunito';src:url(fonts/nunito.woff2) format('woff2');font-weight:200 1000;font-display:swap}
+:root{
+  --orange:#8054d8;--orange-s:#eee7ff;--ink:#29223a;--sky:#f1edff;--sky-d:#a88be8;--lilac:#e8ddff;--lilac-d:#a98af0;--white:#fff;
+  --bg:#fcfaff;--muted:#716b80;--ok:#1f9d6b;--bad:#d6382f;
+  --r:22px;--line:2px solid var(--ink);
+  --head:'Fredoka','Nunito',ui-rounded,'Segoe UI',system-ui,sans-serif;--body:'Nunito','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);color:var(--ink);background:var(--bg);background-image:radial-gradient(#eee8fa 1px,transparent 1.2px);background-size:24px 24px;min-height:100vh;font-size:15px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+h1,h2,h3,.logo{font-family:var(--head);font-weight:600;letter-spacing:-.3px}
+.muted{color:var(--muted)}.small{font-size:12.5px}
+:focus-visible{outline:3px solid var(--sky-d);outline-offset:2px}
+
+/* tombol */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border:var(--line);border-radius:14px;background:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s;text-decoration:none;color:var(--ink)}
+.btn:hover{transform:translateY(-1px);box-shadow:0 5px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:0 4px 0 var(--ink)}
+.btn.primary{background:var(--orange);color:#fff}.btn.sky{background:var(--sky)}.btn.lilac{background:var(--lilac)}.btn.dark{background:var(--ink);color:#fff}
+.btn.sm{padding:8px 14px;font-size:13.5px;border-radius:12px;box-shadow:0 3px 0 var(--ink)}
+.btn.block{width:100%}
+.link{background:none;border:0;font-weight:800;text-decoration:underline;cursor:pointer;color:var(--ink)}
+
+/* kartu & chip */
+.card{background:#fff;border:var(--line);border-radius:var(--r);padding:22px;box-shadow:5px 5px 0 var(--ink)}
+.card.flat{box-shadow:none}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;white-space:nowrap}
+.chip.sky{background:var(--sky)}.chip.lilac{background:var(--lilac)}.chip.orange{background:var(--orange-s)}.chip.dark{background:var(--ink);color:#fff}
+.chip.ok{background:#d9f5e8}.chip.bad{background:#ffe0dd}
+.error{background:#ffe0dd;border:1.5px solid var(--bad);color:#8f1d16;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:14px}
+.note{background:var(--sky);border:1.5px dashed var(--ink);border-radius:14px;padding:11px 14px;font-size:13.5px;margin-bottom:16px}
+
+/* form */
+.field{margin-bottom:16px}
+.field>label,.lbl{display:block;font-weight:800;font-size:14px;margin-bottom:6px}
+.field input[type=text],.field input[type=email],.field input[type=password],.field input[type=tel],.field input[type=url],.field input[type=number],.field input[type=search],.field select,.field textarea{width:100%;border:var(--line);border-radius:14px;padding:12px 14px;font-size:16px;background:#fff;font-weight:600}
+.field input:focus,.field select:focus{outline:0;box-shadow:0 0 0 4px var(--sky)}
+.field input[readonly]{background:var(--lilac)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{position:relative;flex:1;min-width:90px}
+.pill input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.pill span{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 14px;border:var(--line);border-radius:999px;background:#fff;font-weight:800;text-align:center}
+.pill input:checked+span{background:var(--orange)}
+.pill input:focus-visible+span{outline:3px solid var(--sky-d);outline-offset:2px}
+.pills.off{opacity:.4;pointer-events:none}
+.typegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
+.typecard{position:relative}.typecard input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.typecard div{display:flex;gap:12px;align-items:center;border:var(--line);border-radius:16px;padding:12px 14px;background:#fff;transition:.12s}
+.typecard b{display:block;font-family:var(--head);font-weight:600;font-size:16px}.typecard small{color:var(--muted);font-size:12.5px}
+.typecard em{font-style:normal;font-size:26px}
+.typecard:nth-child(1) div{background:#fff4c7;border-color:#e7bd35}.typecard:nth-child(2) div{background:#dceeff;border-color:#5aa3e8}.typecard:nth-child(3) div{background:#eee5ff;border-color:#9a75df}.typecard input:checked+div{outline:3px solid #7955c8;box-shadow:none;transform:none}
+.typecard input:focus-visible+div{outline:3px solid var(--sky-d);outline-offset:2px}
+.agree{display:flex;gap:12px;align-items:flex-start;border:var(--line);border-radius:16px;padding:14px;background:var(--lilac);cursor:pointer;font-weight:700}
+.agree input{width:22px;height:22px;accent-color:var(--orange);flex:none;margin-top:2px}
+
+.password-wrap{position:relative}
+.password-wrap input{padding-right:105px!important}
+.password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:#f1edff;color:#6842b4;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
+.auth-note{margin-top:12px;text-align:center;font-size:12.5px;color:var(--muted)}
+/* pratinjau sosmed */
+.pv{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:16px;background:var(--sky)}
+.pv.shopee{background:var(--orange-s)}.pv.instagram{background:var(--lilac)}
+.pv .av{width:42px;height:42px;border-radius:50%;border:var(--line);background:#fff;display:grid;place-items:center;font-family:var(--head);font-weight:600;font-size:18px;flex:none}
+.pv b{display:block;font-size:14.5px;overflow-wrap:anywhere}.pv small{color:var(--muted);font-size:12px}
+.pv .go{margin-left:auto;flex:none}
+.pv.bad{background:#ffe0dd;border-color:var(--bad)}
+
+/* landing */
+.land{max-width:1120px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 22px 60px}
+.land-top{display:flex;align-items:center;justify-content:space-between;padding:6px 0 18px}
+.logo{display:flex;align-items:center;gap:8px;font-size:27px}.logo b{color:var(--orange);font-weight:700}
+.hero2{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center;padding:20px 0 34px}
+.hero2 h1{font-size:clamp(36px,5.4vw,60px);line-height:1.05;margin:18px 0 14px}
+.hero2 h1 span{background:linear-gradient(transparent 62%,var(--orange) 62% 92%,transparent 92%)}
+.hero2 .lead{font-size:17px;color:var(--muted);max-width:480px;margin-bottom:22px;font-weight:600}
+.stickers{display:flex;gap:8px;flex-wrap:wrap}
+.mascot-big{position:relative;display:grid;place-items:center;margin:0 auto 18px;width:150px}
+.mascot{animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-2deg)}}
+@media(prefers-reduced-motion:reduce){.mascot{animation:none}*{scroll-behavior:auto!important}}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:10px}
+.step{border:var(--line);border-radius:20px;padding:18px;background:#fff}
+.step:nth-child(1){background:var(--sky)}.step:nth-child(2){background:var(--lilac)}.step:nth-child(3){background:var(--orange-s)}
+.step i{font-style:normal;font-family:var(--head);font-size:30px;font-weight:700}
+.step h3{font-size:18px;margin:2px 0 4px}.step p{font-size:14px;color:#46435a}
+.tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--lilac);border:var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
+.tabs2 button{border:0;background:none;border-radius:999px;padding:10px;font-weight:800;cursor:pointer;font-size:15px}
+.tabs2 button.on{background:var(--ink);color:#fff}
+
+/* app shell */
+.bar{position:sticky;top:0;z-index:20;background:rgba(255,253,251,.92);backdrop-filter:blur(12px);border-bottom:var(--line)}
+.bar-in{max-width:1120px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 22px;padding-top:max(10px,env(safe-area-inset-top))}
+.tabsnav{display:flex;gap:6px;margin:0 auto}
+.tabsnav button{border:var(--line);border-color:transparent;background:none;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-size:14.5px}
+.tabsnav button:hover{background:var(--lilac)}.tabsnav button.on{background:var(--orange);border-color:var(--ink)}
+.bar-r{display:flex;gap:10px;align-items:center;margin-left:auto}
+.iconbtn{position:relative;width:44px;height:44px;border:var(--line);border-radius:14px;background:var(--sky);cursor:pointer;font-size:20px;box-shadow:0 3px 0 var(--ink)}
+.iconbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;border-radius:99px;background:var(--orange);border:var(--line);font:800 12px/18px var(--body);font-style:normal;padding:0 5px;text-align:center}
+.page{max-width:1120px;margin:0 auto;padding:24px 22px calc(110px + env(safe-area-inset-bottom))}
+.pagehead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.pagehead h1{font-size:30px}
+.bottom{display:none}
+.hero-card{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;background:var(--orange);border:var(--line);border-radius:28px;padding:24px;box-shadow:6px 6px 0 var(--ink);margin-bottom:22px;position:relative;overflow:hidden}
+.hero-card:after{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:var(--lilac);border:var(--line);opacity:.9;z-index:0}
+.hero-card>*{position:relative;z-index:1}
+.hero-card h2{font-size:28px;line-height:1.15}.hero-card p{font-weight:700;margin:6px 0 14px;max-width:520px}
+.bar-prog{height:14px;border:var(--line);border-radius:99px;background:#fff;overflow:hidden;max-width:360px}.bar-prog i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .4s}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.stat{border:var(--line);border-radius:20px;padding:16px;box-shadow:4px 4px 0 var(--ink)}
+.stat:nth-child(1){background:var(--sky)}.stat:nth-child(2){background:var(--lilac)}.stat:nth-child(3){background:var(--orange-s)}.stat:nth-child(4){background:#fff}
+.stat small{font-weight:800;font-size:12.5px;display:block}.stat strong{font-family:var(--head);font-size:30px;line-height:1.2;display:block;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+.sectitle{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}.sectitle h2{font-size:21px}
+.check{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1.5px dashed #d9d4ea;font-weight:700;font-size:14px}.check:last-child{border:0}
+.check i{width:22px;height:22px;border-radius:50%;border:var(--line);display:grid;place-items:center;font-size:12px;font-style:normal;flex:none;background:#fff}
+.check.done i{background:var(--orange)}.check.done span{color:var(--muted);text-decoration:line-through}
+
+/* job */
+.filters{display:grid;grid-template-columns:1.6fr auto 1fr;gap:12px;margin-bottom:18px;align-items:center}
+.filters .field{margin:0}
+.seg{display:flex;gap:6px;background:var(--lilac);border:var(--line);padding:4px;border-radius:999px}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;font-size:13.5px;white-space:nowrap}
+.seg button.on{background:var(--ink);color:#fff}
+.jobs{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.job{background:#fff;border:var(--line);border-radius:22px;padding:18px;box-shadow:5px 5px 0 var(--ink);display:flex;flex-direction:column;gap:10px;transition:transform .12s,box-shadow .12s}
+.job:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+.job.new{border-color:var(--orange)}
+.job-h{display:flex;gap:12px;align-items:center}
+.bav{width:46px;height:46px;border-radius:14px;border:var(--line);display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:20px;flex:none}
+.job-h .t{min-width:0;flex:1}.job-h .t small{color:var(--muted);font-weight:700;font-size:12.5px;display:block}
+.fee{font-family:var(--head);font-weight:700;font-size:19px;white-space:nowrap;background:var(--orange-s);border:1.5px solid var(--ink);border-radius:12px;padding:3px 10px}
+.job h3{font-size:19px;line-height:1.25}
+.job p.d{color:#46435a;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.job-f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:12px;border-top:1.5px dashed #cfc8e6;flex-wrap:wrap}
+.empty{text-align:center;padding:40px 20px;border:2px dashed var(--ink);border-radius:22px;background:#fff}
+.empty .em{font-size:44px}.empty h3{font-size:20px;margin:6px 0}
+
+/* portal */
+.portal{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.kv{display:grid;gap:10px;margin:14px 0}.kv div{display:flex;justify-content:space-between;gap:12px;border-bottom:1.5px dashed #d9d4ea;padding-bottom:8px;font-weight:700}
+.kv span{color:var(--muted);font-weight:700}
+.rules{margin:10px 0 0 20px;display:grid;gap:5px;font-weight:600}
+.lock{display:inline-flex;gap:6px;align-items:center;background:var(--lilac);border:1.5px solid var(--ink);border-radius:99px;font-size:11.5px;padding:2px 9px;font-weight:800;margin-left:6px}
+.success{text-align:center}.success .em{font-size:60px}
+
+/* panel notif & toast */
+.sheet{position:fixed;inset:0;z-index:60;background:rgba(27,26,34,.45);display:flex;justify-content:flex-end}
+.sheet-in{width:min(430px,100%);height:100%;background:var(--bg);border-left:var(--line);padding:20px;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.sheet-h h2{font-size:24px}
+.nitem{display:flex;gap:12px;align-items:flex-start;border:var(--line);border-radius:18px;padding:12px;margin-bottom:10px;background:#fff;cursor:pointer;width:100%;text-align:left}
+.nitem.unread{background:var(--orange-s)}.nitem .ni{font-size:24px}.nitem b{display:block;font-size:14.5px}.nitem small{color:var(--muted);font-weight:700}
+#toasts{position:fixed;z-index:80;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:10px;width:min(440px,calc(100% - 28px))}
+.toast{background:var(--ink);color:#fff;border-radius:18px;padding:13px 16px;font-weight:700;display:flex;gap:10px;align-items:center;cursor:pointer;box-shadow:0 8px 0 rgba(27,26,34,.18);animation:pop .3s}
+@keyframes pop{from{transform:translateY(-14px) scale(.96);opacity:0}}
+.install{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--lilac);border:var(--line);border-radius:18px;padding:12px 16px;margin-bottom:18px;font-weight:700}
+
+@media(max-width:900px){
+  .hero2,.two,.portal{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr}.jobs{grid-template-columns:1fr}.steps{grid-template-columns:1fr}
+  .filters{grid-template-columns:1fr}.seg{justify-content:space-between}.seg button{flex:1}
+}
+@media(max-width:760px){
+  .tabsnav,.bar-r .btn{display:none}
+  .page{padding:16px 16px calc(100px + env(safe-area-inset-bottom))}.bar-in{padding:10px 16px}
+  .hero-card{grid-template-columns:1fr;padding:20px}.hero-card .mascot{width:70px;height:70px}
+  .hero-card h2{font-size:24px}
+  .pagehead h1{font-size:26px}
+  .bottom{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;background:#fff;border:var(--line);border-radius:24px;padding:6px;box-shadow:0 5px 0 var(--ink)}
+  .bottom button{border:0;background:none;border-radius:18px;padding:8px 2px;font-size:11px;font-weight:800;display:grid;justify-items:center;gap:1px;cursor:pointer}
+  .bottom button span{font-size:21px;line-height:1.1}.bottom button.on{background:var(--orange)}
+  .land{padding:max(14px,env(safe-area-inset-top)) 16px 40px}
+}
+
+.btn.sky,.btn.lilac{background:#eee7ff}
+.step:nth-child(1),.step:nth-child(2),.step:nth-child(3){background:#f4efff}
+.stat:nth-child(1),.stat:nth-child(2),.stat:nth-child(3){background:#f1ebff}
+.hero-card{background:#e9ddff}
+.hero-card:after{background:#cbb7ff}
+.pill input:checked+span,.typecard input:checked+div{outline:3px solid #7955c8;box-shadow:none}
+.iconbtn,.bottom button.on,.tabsnav button.on{background:#e7dcff}
+@media(max-width:760px){.bottom button.on{background:#e7dcff}}
+
+/* ================= PLAPI MOBILE OPTIMIZATION ================= */
+@media (max-width: 600px) {
+  html, body { width:100%; overflow-x:hidden; }
+  body { font-size:14px; line-height:1.48; background-size:20px 20px; }
+  .land { width:100%; max-width:100%; padding: max(12px,env(safe-area-inset-top)) 14px 28px; }
+  .land-top { padding:4px 0 12px; }
+  .logo { font-size:24px; gap:5px; }
+  .logo svg { width:34px; height:34px; }
+  .hero2 { display:flex; flex-direction:column; align-items:stretch; gap:18px; padding:8px 0 20px; }
+  .hero2 > div:first-child { order:1; }
+  .hero2 > div:last-child { order:2; }
+  .hero2 h1 { font-size:clamp(32px,9vw,42px); line-height:1.06; margin:12px 0 10px; }
+  .hero2 .lead { font-size:14px; line-height:1.55; margin-bottom:14px; }
+  .stickers { gap:6px; }
+  .chip { font-size:11px; padding:4px 8px; }
+  .mascot-big { width:100%; margin:0 auto 10px; }
+  .mascot-big svg { width:92px; height:92px; }
+  .card { padding:17px; border-radius:19px; box-shadow:3px 3px 0 var(--ink); }
+  .tabs2 { margin-bottom:13px; }
+  .tabs2 button { padding:10px 8px; font-size:14px; }
+  .typegrid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:12px 0 14px; }
+  .typecard div { min-height:94px; padding:9px 6px; gap:5px; flex-direction:column; justify-content:center; text-align:center; }
+  .typecard b{font-size:12px!important}.typecard small{font-size:10px!important}
+  .typecard em { font-size:23px; }
+  .field { margin-bottom:13px; }
+  .field input[type=text], .field input[type=email], .field input[type=password],
+  .field input[type=tel], .field input[type=url], .field input[type=number],
+  .field input[type=search], .field select, .field textarea {
+    min-height:48px; font-size:16px; border-radius:12px; padding:11px 12px;
+  }
+  .btn { min-height:46px; padding:11px 16px; border-radius:13px; }
+  .btn.sm { min-height:40px; }
+  .steps { grid-template-columns:1fr 1fr; gap:9px; margin-top:12px; }
+  .step { padding:13px; border-radius:16px; }
+  .step i { font-size:24px; }
+  .step h3 { font-size:14px; line-height:1.25; margin:3px 0 5px; }
+  .step p { font-size:12px; line-height:1.45; }
+  .bar-in { padding:9px 13px; gap:8px; }
+  .bar-in .logo { font-size:21px!important; }
+  .bar-in .logo svg { width:30px; height:30px; }
+  .page { width:100%; max-width:100%; padding:15px 13px calc(104px + env(safe-area-inset-bottom)); }
+  .pagehead { margin-bottom:14px; align-items:flex-start; }
+  .pagehead h1 { font-size:24px; line-height:1.2; }
+  .hero-card { grid-template-columns:1fr; gap:8px; padding:17px; border-radius:21px; margin-bottom:17px; }
+  .hero-card > svg { width:62px; height:62px; }
+  .hero-card h2 { font-size:22px; }
+  .hero-card p { font-size:13px; }
+  .stats { grid-template-columns:1fr 1fr; gap:9px; margin-bottom:16px; }
+  .stat { padding:12px; border-radius:16px; box-shadow:2px 2px 0 var(--ink); }
+  .stat small { font-size:11px; }
+  .stat strong { font-size:24px; }
+  .two, .portal { grid-template-columns:1fr; gap:14px; }
+  .jobs { grid-template-columns:1fr; gap:13px; }
+  .job { padding:14px; border-radius:18px; box-shadow:3px 3px 0 var(--ink); }
+  .job h3 { font-size:17px; }
+  .job p.d { font-size:13px; }
+  .fee { font-size:17px; }
+  .filters { grid-template-columns:1fr; gap:9px; }
+  .seg { width:100%; }
+  .seg button { padding:9px 7px; font-size:12px; }
+  .bottom {
+    left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom));
+    border-radius:20px; padding:5px; grid-template-columns:repeat(4,minmax(0,1fr));
+    box-shadow:0 3px 0 var(--ink);
+  }
+  .bottom button { min-width:0; padding:8px 1px; font-size:10px; }
+  .bottom button span { font-size:20px; }
+  .sheet-in { width:100%; border-left:0; border-radius:20px 20px 0 0; margin-top:8vh; height:92vh; }
+  .install { align-items:flex-start; flex-direction:column; }
+}
+@media (max-width:360px) {
+  .steps { grid-template-columns:1fr; }
+  .hero2 h1 { font-size:31px; }
+  .logo { font-size:21px; }
+  .stats { gap:7px; }
+  .stat strong { font-size:21px; }
+}
+
+
+/* PLAPI SIMPLE MOBILE APP STYLE */
+:root{
+ --ink:#302942; --orange:#7955c8; --orange-s:#f1edfa;
+ --sky:#f5f2fb; --sky-d:#b7a5df; --lilac:#eee8f8; --lilac-d:#a98af0;
+ --bg:#faf9fc; --muted:#777184; --line:1px solid #e7e2ef;
+}
+body{background:var(--bg);background-image:none;color:var(--ink)}
+.btn,.card,.job,.step,.stat,.typecard div,.agree,.iconbtn,.bottom{
+ border:1px solid #e7e2ef;box-shadow:none!important
+}
+.btn{border-radius:12px;font-weight:700}
+.btn.primary{background:#7955c8;color:#fff;border-color:#7955c8}
+.btn:hover,.btn:active{transform:none;box-shadow:none!important}
+.card,.job{border-radius:16px;background:#fff}
+.step{border-radius:14px;background:#fff!important}
+.stat{border-radius:14px;background:#fff!important}
+.hero-card{background:#f0ebf8;border:1px solid #e7e2ef;box-shadow:none;border-radius:18px}
+.hero-card:after{display:none}
+.tabs2{border:1px solid #e7e2ef;background:#f3f0f8}
+.tabs2 button.on{background:#7955c8;color:#fff}
+.tabsnav button.on,.bottom button.on,.iconbtn{background:#eee8f8}
+.typecard input:checked+div,.pill input:checked+span{background:#f0ebf8;box-shadow:none}
+.bar{border-bottom:1px solid #e7e2ef}
+.bottom{border-radius:16px;background:#fff}
+.bav{border:1px solid #e7e2ef;border-radius:12px}
+.fee{background:#f3effa;border:1px solid #e7e2ef;border-radius:10px}
+.chip{border:1px solid #e7e2ef}
+@media(max-width:600px){
+ .steps{grid-template-columns:1fr 1fr;gap:10px}
+ .step{padding:13px}
+ .step h3{font-size:13px;letter-spacing:0}
+ .step p{font-size:12px}
+ .hero2 h1{font-size:32px}
+ .mascot-big svg{width:76px;height:76px}
+ .card{padding:15px}
+ .job{padding:13px}
+ .bottom{box-shadow:0 2px 12px rgba(42,32,65,.08)!important}
+}
+
+
+.auth-top-actions{display:flex;align-items:center;gap:8px}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.feature-grid .step{min-width:0}
+.feature-grid .step h3{font-size:15px;line-height:1.3;margin-bottom:6px}
+.feature-grid .step p{font-size:13px;line-height:1.45}
+@media(max-width:600px){
+ .land-top{gap:8px}
+ .auth-top-actions{gap:6px}
+ .auth-top-actions .btn{min-height:38px;padding:8px 13px}
+ .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:15px}
+ .feature-grid .step{padding:12px}
+ .feature-grid .step h3{font-size:12px}
+ .feature-grid .step p{font-size:11.5px}
+}
+
+/* Admin quick access */
+.admin-lock{position:fixed;right:12px;top:12px;z-index:80;width:34px;height:34px;min-height:34px;padding:0;border:1px solid #ddd3ef;border-radius:50%;background:#fff;color:#7955c8;display:grid;place-items:center;box-shadow:0 2px 8px rgba(40,20,70,.08);font-size:15px}
+.admin-lock svg{width:16px;height:16px}
+.admin-layer{position:fixed;inset:0;z-index:100;background:rgba(25,16,38,.45);display:grid;place-items:center;padding:18px}
+.admin-box{width:min(100%,360px);background:#fff;border:1px solid #e7e2ef;border-radius:18px;padding:22px;box-shadow:0 16px 50px rgba(20,10,35,.2)}
+.admin-box h2{margin:0 0 5px;font-size:21px}.admin-box .muted{margin:0 0 16px}
+.admin-actions{display:flex;gap:8px;margin-top:14px}.admin-actions>*{flex:1}
+
+body:has(#px button) .page{padding-bottom:calc(260px + env(safe-area-inset-bottom,0px))!important}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="config.js"></script>
+<script>
+/* ================= PENGATURAN ================= */
+const CONFIG = {
+  /* Alamat API aplikasi brand. Kosong = pakai job contoh di perangkat ini. */
+  brandApiUrl: (window.PLAPI_API || ''),
+  /* Isi tautan undangan grup WhatsApp untuk mengarahkan pengguna setelah autentikasi. */
+  groupInviteUrl: '',
+  pollMs: 20000,           // seberapa sering cek campaign baru dari aplikasi brand
+  modeUji: false           // panel simulasi di dashboard. Ubah ke false saat live.
+};
+const TIPE = {
+  creator:{nama:'Creator', ikon:'', ket:'Bikin konten & endorse produk'},
+  buzzer: {nama:'Buzzer',  ikon:'', ket:'Posting & amplifikasi'},
+  both:   {nama:'Creator & Buzzer', ikon:'', ket:'Bisa ambil dua jenis job'}
+};
+const isCreator = u => u.tipe === 'creator' || u.tipe === 'both';
+const isBuzzer  = u => u.tipe === 'buzzer'  || u.tipe === 'both';
+
+/* ================= SUMBER JOB (jembatan ke aplikasi brand) ================= */
+const iso = n => new Date(Date.now() + n*864e5).toISOString().slice(0,10);
+function seedJobs(){
+  const t0 = new Date().setHours(0,0,0,0);
+  const J = [
+    ['creator','TikTok','Beauty','Review serum brightening','Glowly (contoh)','brand',900000,10,5000,0,6,'Video review 30–60 detik, tampilkan pemakaian nyata. Wajib pasang keranjang kuning produk.',['Hook 3 detik pertama','Tag akun brand & hashtag #GlowlyID','Tayang maksimal 3 hari setelah produk diterima']],
+    ['creator','Instagram','Fashion','Lookbook koleksi akhir tahun','Kainku (contoh)','brand',1500000,5,10000,1,9,'3 foto feed + 1 reels memakai koleksi yang dikirim brand.',['Produk dikirim gratis (barter + fee)','Gaya clean & colorful','Reels durasi 15–30 detik']],
+    ['creator','TikTok','Food','Konten kuliner promo gajian','Kopi Tetangga (contoh)','admin',600000,15,3000,0,4,'Video kunjungan ke gerai dan mencoba 2 menu terbaru.',['Lokasi Jabodetabek','Sebut promo beli 2 gratis 1','Upload jam 11.00–13.00']],
+    ['creator','TikTok','Technology','Unboxing earbuds nirkabel','Suara.id (contoh)','brand',1200000,8,8000,1,12,'Unboxing + first impression, tunjukkan kualitas suara & baterai.',['Produk barter, boleh dimiliki','Wajib keranjang kuning','Video minimal 45 detik']],
+    ['buzzer','Instagram','Technology','Amplifikasi peluncuran aplikasi','Aplikasi Contoh (contoh)','brand',150000,100,500,0,3,'Posting caption & gambar dari brand pada jam yang ditentukan.',['Caption disediakan brand','Posting 1x di feed atau story','Jangan hapus selama 7 hari']],
+    ['buzzer','TikTok','Lifestyle','Repost video promo 12.12','Belanja Seru (contoh)','admin',100000,200,300,0,2,'Repost dan komentar pada video brand sesuai arahan.',['Komentar sesuai template','Minimal akun aktif 3 bulan']],
+    ['buzzer','Instagram','Fashion','Story swipe-up diskon fashion','Kainku (contoh)','brand',175000,80,1000,0,7,'Bagikan 3 slide story dengan link diskon.',['Slide disediakan brand','Mention @kainku.id']],
+    ['buzzer','TikTok','Beauty','Komentar & share video skincare','Glowly (contoh)','brand',125000,150,500,0,5,'Share video ke story dan beri komentar positif sesuai arahan.',['Bahasa sopan','Tidak boleh bernada menyindir pesaing']]
+  ];
+  return J.map((r,i) => ({id:'seed'+i, untuk:r[0], platform:r[1], kategori:r[2], judul:r[3], brand:r[4], sumber:r[5], fee:r[6], kuota:r[7], minFollowers:r[8], barter:!!r[9], deadline:iso(r[10]), deskripsi:r[11], ketentuan:r[12], createdAt:t0 - i*36e5}));
+}
+function normJob(j){
+  if (!j || j.id == null) return null;
+  const s = v => String(v ?? '').slice(0,600);
+  return {id:String(j.id), judul:s(j.judul) || 'Tanpa judul', brand:s(j.brand) || 'Brand', sumber:j.sumber === 'admin' ? 'admin' : 'brand',
+    untuk:['buzzer','semua'].includes(j.untuk) ? j.untuk : 'creator', platform:['Instagram','Shopee','Facebook','YouTube','Threads'].includes(j.platform) ? j.platform : 'TikTok', minGmv:Math.max(0,+j.minGmv||0),
+    kategori:s(j.kategori) || 'Umum', fee:Math.max(0,+j.fee||0), kuota:Math.max(0,+j.kuota||0), minFollowers:Math.max(0,+j.minFollowers||0),
+    barter:!!j.barter, deadline:/^\d{4}-\d{2}-\d{2}/.test(j.deadline) ? j.deadline.slice(0,10) : iso(7), deskripsi:s(j.deskripsi),
+    ketentuan:Array.isArray(j.ketentuan) ? j.ketentuan.slice(0,12).map(s) : [], createdAt:+j.createdAt || Date.now()};
+}
+const apiBase = () => CONFIG.brandApiUrl.replace(/\/$/,'');
+const Source = {
+  isDemo: () => !CONFIG.brandApiUrl,
+  async listJobs(){
+    if (Source.isDemo()) return [...seedJobs(), ...(db.demoJobs || [])].map(normJob).filter(Boolean);
+    const r = await fetch(apiBase() + '/jobs', {headers:{Accept:'application/json'}});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    return (Array.isArray(d) ? d : d.jobs || []).map(normJob).filter(Boolean);
+  },
+  async submit(app){
+    if (Source.isDemo()) return true;
+    const r = await fetch(apiBase() + '/applications', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(app)});
+    return r.ok;
+  }
+};
+const DEMO_BARU = [
+  ['creator','TikTok','Beauty','Tester lip tint baru','Bibir Manis (contoh)',700000,5000],
+  ['buzzer','Instagram','Lifestyle','Hype giveaway tumbler','Botol Lucu (contoh)',140000,500],
+  ['creator','Instagram','Travel','Staycation weekend review','Hotel Rehat (contoh)',2000000,15000],
+  ['buzzer','TikTok','Food','Komentar & share video boba','Es Teh Ceria (contoh)',110000,300]
+];
+
+/* ================= PENYIMPANAN LOKAL ================= */
+const store = {
+  get(k,d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast(' Browser menolak menyimpan data.'); } }
+};
+let db = store.get('plapi.db', {users:[], apps:[], demoJobs:[]});
+let sid = store.get('plapi.session', null);
+let jobs = [];
+const save = () => store.set('plapi.db', db);
+const me = () => db.users.find(u => u.id === sid);
+
+/* ================= BANTUAN ================= */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
+const num = n => Number(n).toLocaleString('id-ID');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const normWa = v => v.replace(/\D/g,'').replace(/^0/,'62');
+const initial = s => (String(s).trim()[0] || '?').toUpperCase();
+const first = s => String(s).trim().split(/\s+/)[0] || '';
+const tgl = s => new Date(s + 'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+const jam = t => new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+async function hash(t){
+  if (!crypto?.subtle) return btoa(unescape(encodeURIComponent(t)));
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+const BAVC = ['var(--sky)','var(--lilac)','var(--orange-s)'];
+const bavColor = s => BAVC[[...String(s)].reduce((a,c) => a + c.charCodeAt(0), 0) % 3];
+function sisa(d){
+  const n = Math.ceil((new Date(d + 'T23:59:59') - Date.now()) / 864e5);
+  return n < 0 ? {ended:true, txt:'Ditutup'} : n === 0 ? {ended:false, txt:'Hari ini terakhir'} : {ended:false, txt:`Sisa ${n} hari`};
+}
+const mascot = (s=64) => `<svg class="mascot" width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true">
+  <path d="M20 26Q8 4 28 13L39 24M80 26Q92 4 72 13L61 24" fill="#a98af0" stroke="#392b55" stroke-width="4" stroke-linecap="round"/>
+  <rect x="8" y="18" width="84" height="76" rx="30" fill="#a98af0" stroke="#392b55" stroke-width="4"/>
+  <ellipse cx="35" cy="51" rx="5.5" ry="8" fill="#29223a"/><ellipse cx="65" cy="51" rx="5.5" ry="8" fill="#29223a"/>
+  <circle cx="37" cy="48" r="2" fill="#fff"/><circle cx="67" cy="48" r="2" fill="#fff"/>
+  <ellipse cx="22" cy="66" rx="8" ry="5" fill="#f5b9d4"/><ellipse cx="78" cy="66" rx="8" ry="5" fill="#f5b9d4"/>
+  <path d="M40 67q10 11 20 0" fill="none" stroke="#29223a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M50 7l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd66e" stroke="#392b55" stroke-width="2"/>
+</svg>`;
+
+/* ================= LINK SOSMED ================= */
+const SOC = {
+  tiktok:   {nama:'TikTok',    ikon:'', host:/(^|\.)(tiktok\.com)$/i, handle:/tiktok\.com\/@([A-Za-z0-9._]+)/i, contoh:'https://www.tiktok.com/@namakamu'},
+  shopee:   {nama:'Shopee',    ikon:'', host:/(^|\.)(shopee\.[a-z.]+|shp\.ee)$/i, handle:/shopee\.[a-z.]+\/(?!(?:product|search|shop|m|cart|user)\b)([A-Za-z0-9._\-]+)/i, contoh:'https://shopee.co.id/namatoko'},
+  instagram:{nama:'Instagram', ikon:'', host:/(^|\.)(instagram\.com|instagr\.am)$/i, handle:/instagram\.com\/(?!(?:p|reel|reels|stories|explore|tv)\b)([A-Za-z0-9._]+)/i, contoh:'https://www.instagram.com/namakamu'},
+  threads:{nama:'Threads', ikon:'', host:/(^|\.)threads\.(net|com)$/i, handle:/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/i, contoh:'https://www.threads.net/@namakamu'},
+  facebook:{nama:'Facebook', ikon:'', host:/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)$/i, handle:/facebook\.com\/(?!(?:share|profile\.php|watch|reel|groups)\b)([A-Za-z0-9.]+)/i, contoh:'https://www.facebook.com/namakamu'},
+  youtube:{nama:'YouTube', ikon:'', host:/(^|\.)(youtube\.com|youtu\.be)$/i, handle:/youtube\.com\/@([A-Za-z0-9._\-]+)/i, contoh:'https://www.youtube.com/@namakamu'}
+};
+function normUrl(v){
+  v = String(v || '').trim();
+  if (!v || v === '-') return v;
+  if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; }
+}
+function checkLink(kind, v, allowDash = true){
+  v = String(v || '').trim();
+  if (!v) return 'Wajib diisi. Isi tanda - jika tidak ada.';
+  if (v === '-') return allowDash ? '' : 'Link wajib diisi untuk job ini.';
+  const u = normUrl(v);
+  if (!u) return 'Link tidak valid.';
+  try { if (!SOC[kind].host.test(new URL(u).hostname)) return `Itu bukan link ${SOC[kind].nama}. Contoh: ${SOC[kind].contoh}`; } catch { return 'Link tidak valid.'; }
+  return '';
+}
+function preview(kind, v){
+  v = String(v || '').trim();
+  if (!v || v === '-') return '';
+  const e = checkLink(kind, v), S = SOC[kind];
+  if (e) return `<div class="pv bad"><div class="av"></div><div><b>${esc(e)}</b></div></div>`;
+  const u = normUrl(v), m = u.match(S.handle), h = m && m[1];
+  return `<div class="pv ${kind}"><div class="av">${h ? esc(initial(h)) : S.ikon}</div>
+    <div><b>${h ? '@' + esc(h) : 'Link ' + S.nama + ' valid'}</b><small>${S.ikon} ${S.nama} · ${h ? 'akun terbaca dari link' : 'nama akun tidak terbaca dari link pendek'}</small></div>
+    <a class="btn sm go ${kind==='tiktok'?'sky':kind==='shopee'?'primary':'lilac'}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Buka ↗</a></div>`;
+}
+
+/* ================= AKUN TAMBAHAN ================= */
+const AKUN = {
+  Shopee:    {host:SOC.shopee.host, contoh:SOC.shopee.contoh},
+  TikTok:    {host:SOC.tiktok.host, contoh:SOC.tiktok.contoh},
+  Instagram: {host:SOC.instagram.host, contoh:SOC.instagram.contoh},
+  Threads:   {host:SOC.threads.host, contoh:'https://www.threads.com/@namakamu'},
+  Facebook:  {host:/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)$/i, contoh:'https://www.facebook.com/namakamu'}
+};
+/* Disimpan seperti format lama: "Platform: link". Data lama yang tidak dikenali tetap dipertahankan. */
+function akunRow(baris){
+  const m = String(baris).match(/^\s*(shopee|tiktok|instagram|ig|threads|facebook|fb)\s*:\s*(.*)$/i);
+  const alias = {ig:'instagram', fb:'facebook'}, k = m ? (alias[m[1].toLowerCase()] || m[1].toLowerCase()) : '';
+  const nama = Object.keys(AKUN).find(n => n.toLowerCase() === k) || 'Lainnya';
+  return akunField(nama, m ? m[2] : baris);
+}
+function akunField(nama, link){
+  return `<div class="field" data-akun="${nama}"><span class="lbl">${nama}</span><div style="display:flex;gap:8px">
+    <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" aria-label="Link ${nama}" placeholder="${AKUN[nama]?.contoh || 'Link akun'}" value="${esc(link)}" style="flex:1;min-width:0">
+    <button type="button" class="btn sm" data-act="akunDel" aria-label="Hapus akun ${nama}">✕</button></div></div>`;
+}
+const tandaiProfil = () => { const f = document.querySelector('form[data-form="profil"]'); if (f) f.dataset.dirty = '1'; };
+
+/* ================= PROFIL ================= */
+function wajib(u){
+  const p = u.profil || {};
+  const L = [['nama','Nama lengkap'],['wa','No. WhatsApp aktif'],['tiktok','Link TikTok'],['tiktokCart','Keranjang kuning TikTok'],['shopee','Link Shopee'],['instagram','Link Instagram'],['threads','Link Threads'],['igCart','Keranjang kuning Instagram']];
+  if (isCreator(u)) L.push(['barter','Terima barter produk']);
+  return L.map(([k,l]) => ({k, l, ok: !!String(p[k] ?? '').trim()}));
+}
+const persen = u => { const w = wajib(u); return Math.round(w.filter(x => x.ok).length / w.length * 100); };
+const lengkap = u => persen(u) === 100;
+
+/* ================= REFERRAL & SALDO ================= */
+function buatKodeReferral(u){
+  const nama = String(u.profil?.nama || u.nama || 'ANGGOTA').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z]/g,'').toUpperCase().slice(0,12) || 'ANGGOTA';
+  const wa = String(u.profil?.wa || u.wa || '').replace(/\D/g,'');
+  return (nama + wa.slice(-4)).slice(0,20);
+}
+function cariPemilikReferral(kode, selainId){
+  const k = String(kode || '').trim().toUpperCase();
+  return db.users.find(x => x.id !== selainId && String(x.referralCode || '').toUpperCase() === k);
+}
+function catatSaldo(u, jumlah, keterangan, unik){
+  u.wallet = u.wallet || {saldo:0, transaksi:[]};
+  u.wallet.transaksi = u.wallet.transaksi || [];
+  if (unik && u.wallet.transaksi.some(x => x.unik === unik)) return false;
+  u.wallet.saldo = Number(u.wallet.saldo || 0) + Number(jumlah || 0);
+  u.wallet.transaksi.unshift({id:uid(), jumlah:Number(jumlah), keterangan, status:'belum dibayar', at:Date.now(), unik:unik || ''});
+  return true;
+}
+function panelReferral(u){
+  const code = u.referralCode || 'Kode muncul setelah profil lengkap';
+  const tx = u.wallet?.transaksi || [];
+  return `<div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:8px">+ ANGGOTA · Referral</h2>
+    <p class="muted small">Bagikan kode referral. Bonus Rp50 diberikan satu kali saat anggota baru melengkapi profil, dan Rp500 setiap report job anggota disetujui admin.</p>
+    <div class="field" style="margin:12px 0 8px"><label>Kode referral kamu</label><input type="text" readonly value="${esc(code)}"></div>
+    ${u.referralCode ? `<button class="btn sm" type="button" data-act="copyReferral">Salin kode</button>` : '<span class="chip orange">Lengkapi profil 100% untuk mendapatkan kode</span>'}
+    <div class="kv"><div><span>Saldo</span><b>${rp(u.wallet?.saldo || 0)}</b></div><div><span>Total transaksi</span><b>${tx.length}</b></div></div>
+    <h3 style="font-size:16px;margin:8px 0">Riwayat saldo</h3>
+    ${tx.length ? tx.slice(0,12).map(x=>`<div class="check"><span><b>${x.jumlah>=0?'+':''}${rp(x.jumlah)}</b> · ${esc(x.keterangan)}<br><small class="muted">${jam(x.at)} · ${esc(x.status || 'belum dibayar')}</small></span></div>`).join('') : '<p class="muted small">Belum ada transaksi.</p>'}
+  </div>`;
+}
+
+
+/* ================= JOB ================= */
+const untukUser = (u, j) => j.untuk === 'semua' ? true : j.untuk === 'creator' ? isCreator(u) : isBuzzer(u);
+const myJobs = u => jobs.filter(j => untukUser(u, j));
+const appOf = (u, id) => db.apps.find(a => a.userId === u.id && a.jobId === id);
+
+/* ================= NOTIFIKASI ================= */
+function toast(msg, fn){
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  el.onclick = () => { el.remove(); fn && fn(); };
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 7000);
+}
+function sysNotify(title, body, jobId){
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const o = {body, icon:'icons/icon-192.png', badge:'icons/icon-192.png', tag:'job-' + jobId, data:{jobId}};
+  const done = navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
+  done.then(r => r ? r.showNotification(title, o) : new Notification(title, o)).catch(() => {});
+}
+function cekJobBaru(){
+  const u = me(); if (!u || !jobs.length) return;
+  const rel = myJobs(u);
+  if (!u.known){ u.known = rel.map(j => j.id); u.notifs = u.notifs || []; save(); return; }
+  const baru = rel.filter(j => !u.known.includes(j.id));
+  if (!baru.length) return;
+  baru.forEach(j => {
+    u.notifs.unshift({id:uid(), jobId:j.id, judul:j.judul, brand:j.brand, fee:j.fee, at:Date.now(), read:false});
+    toast(` Campaign baru: ${j.judul}`, () => bukaPortal(j.id));
+    sysNotify('Campaign baru di PLAPI', `${j.brand} · ${j.judul} · ${rp(j.fee)}`, j.id);
+  });
+  u.known.push(...baru.map(j => j.id)); u.notifs = u.notifs.slice(0,50); save(); renderAman();
+}
+const unread = u => (u.notifs || []).filter(n => !n.read).length;
+
+/* ================= STATE UI ================= */
+let authMode = 'daftar', authType = 'creator', tab = 'dash', portal = null, panel = false, installEvt = null, adminModal = false, adminLoggedIn = false;
+let F = {q:'', plat:'', sort:'baru'};
+
+/* ---------- auth ---------- */
+const input = (n,l,t='text',x='',hint='') => `<div class="field"><label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" type="${t}" ${x}>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+function passwordInput(n,l,autocomplete,hint=''){
+  return `<div class="field"><label for="f_${n}">${l}</label><div class="password-wrap"><input id="f_${n}" name="${n}" type="password" autocomplete="${autocomplete}" required><button class="password-toggle" type="button" data-act="togglePassword" data-id="${n}">Lihat</button></div>${hint?`<div class="hint">${hint}</div>`:''}</div>`;
+}
+function authCard(){
+  const d = authMode === 'daftar';
+  return `<div class="card"><div class="tabs2" role="tablist"><button class="${d?'on':''}" data-act="mode" data-id="daftar">Daftar</button><button class="${!d?'on':''}" data-act="mode" data-id="masuk">Masuk</button></div>
+    <h2 style="font-size:23px">${d ? 'Buat akun PLAPI' : 'Selamat datang kembali!'}</h2>
+    <p class="muted small">${d ? 'Gratis. Pilih kamu mau jadi apa:' : 'Masuk dengan akun yang sudah terdaftar.'}</p>
+    <form data-form="${authMode}" novalidate>
+      ${d ? `<div class="typegrid">${Object.entries(TIPE).map(([k,t]) => `<label class="typecard"><input type="radio" name="tipe" value="${k}" ${authType===k?'checked':''} data-act="tipe" data-id="${k}"><div><em>${t.ikon}</em><span><b>${t.nama}</b><small>${t.ket}</small></span></div></label>`).join('')}</div>` : '<div style="height:10px"></div>'}
+      <div id="err"></div>
+      ${d ? input('nama','Nama','text','autocomplete="name"') + input('wa','No. WhatsApp','tel','placeholder="08xxxxxxxxxx" autocomplete="tel" inputmode="tel"') : ''}
+      ${input('email','Email','email','autocomplete="email" inputmode="email"')}
+      ${passwordInput('pass','Password',d?'new-password':'current-password',d?'Minimal 8 karakter.':'')}
+      ${d ? passwordInput('pass2','Ulangi password','new-password','') + `<div class="field"><button type="button" class="link" data-act="toggleReferral">+ ANGGOTA</button><div id="referralBox" hidden style="margin-top:9px"><label for="f_referral">Kode Referal</label><input id="f_referral" name="referral" type="text" placeholder="Contoh: AMALIA0914" autocapitalize="characters"><div class="hint">Masukkan kode referral anggota yang mengajak kamu (opsional).</div></div></div>` : ''}
+      <button class="btn primary block">${d ? 'Daftar Sekarang ' : 'Masuk'}</button>
+    </form><div class="auth-note">Belum punya akun? Daftar dulu untuk mulai bergabung dengan komunitas PLAPI.</div></div>`;
+}
+
+function adminLock(){
+  return `<button class="admin-lock" type="button" aria-label="Login Admin" title="Login Admin" data-act="adminOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>`;
+}
+function adminOverlay(){
+  if(!adminModal) return '';
+  if(adminLoggedIn) return `<div class="admin-layer" data-act="adminClose"><div class="admin-box" onclick="event.stopPropagation()"><h2>Admin PLAPI</h2><p class="muted">Login admin berhasil.</p><div class="note">Area admin siap dibuka. Fitur pengelolaan job dan anggota belum tersedia pada versi ini.</div><div class="admin-actions"><button class="btn" data-act="adminLogout">Keluar Admin</button><button class="btn primary" data-act="adminClose">Tutup</button></div></div></div>`;
+  return `<div class="admin-layer" data-act="adminClose"><div class="admin-box" onclick="event.stopPropagation()"><h2>Login Admin</h2><p class="muted">Masuk khusus pengelola PLAPI.</p><form data-form="admin" novalidate><div id="adminErr"></div><div class="field"><label for="adminUser">Username</label><input id="adminUser" name="username" autocomplete="username" required></div><div class="field"><label for="adminPass">Password</label><input id="adminPass" name="password" type="password" autocomplete="current-password" required></div><div class="admin-actions"><button type="button" class="btn" data-act="adminClose">Batal</button><button class="btn primary">Login Admin</button></div></form></div></div>`;
+}
+
+function landing(){
+  return `<div class="land"><div class="land-top"><div class="logo">${mascot(40)}PL<b>API</b></div>
+      <div class="auth-top-actions"><button class="btn sm sky" data-act="mode" data-id="daftar">Daftar</button><button class="btn sm primary" data-act="mode" data-id="masuk">Masuk</button></div></div>
+    <section class="hero2"><div>
+      <h1>Bantu brand, <span>dan dapatkan cuan!</span></h1>
+      <p class="lead">Jangan cuma scroll, sekarang waktunya cuan dari aktivitasmu! PLAPI adalah platform kolaborasi brand dan creator dengan peluang mulai dari sample gratis, campaign berbayar, hingga job simpel berkomisi.</p>
+      <div class="steps feature-grid">
+        <div class="step"><h3>FREE SAMPLE</h3><p>Coba produk gratis, buat konten sesuai brief, dan raih peluang komisi.</p></div>
+        <div class="step"><h3>PAID CAMPAIGN</h3><p>Buat konten sesuai brief dan dapatkan bayaran dari brand.</p></div>
+        <div class="step"><h3>JOB RECEH, CUAN NYATA!</h3><p>Ambil job simpel seperti like, komentar, dan engagement.</p></div>
+        <div class="step"><h3>RTP KERANJANG KUNING</h3><p>Bantu exposure dan penjualan lewat aktivitas yang mengikuti aturan platform.</p></div>
+      </div>
+    </div>
+    <div><div class="mascot-big">${mascot(130)}</div>${authCard()}</div></section></div>${adminLock()}${adminOverlay()}`;
+}
+
+/* ---------- komponen job ---------- */
+function jobCard(u, j, lihatSaja){
+  const a = appOf(u, j.id), s = sisa(j.deadline), isNew = (u.notifs || []).some(n => n.jobId === j.id && !n.read);
+  let aksi;
+  if (a) aksi = statusChip(a);
+  else if (s.ended) aksi = '<span class="chip">Ditutup</span>';
+  else aksi = `<button class="btn primary sm" data-act="ambil" data-id="${esc(j.id)}">Ambil Job</button>`;
+  return `<article class="job ${isNew?'new':''}"><div class="job-h"><div class="bav" style="background:${bavColor(j.brand)}">${esc(initial(j.brand))}</div>
+      <div class="t"><small>${j.sumber === 'admin' ? ' Job dari admin' : ' Dari brand'} · ${esc(j.brand)}</small><h3>${esc(j.judul)}</h3></div></div>
+    <div class="chips"><span class="chip ${j.platform==='TikTok'?'dark':'lilac'}">${j.platform==='TikTok'?'':''} ${j.platform}</span><span class="chip ${j.untuk==='creator'?'sky':'orange'}">${TIPE[j.untuk]?.ikon || ''} ${TIPE[j.untuk]?.nama || 'Creator & Buzzer'}</span><span class="chip">${esc(j.kategori)}</span>${j.barter?'<span class="chip lilac"> Barter</span>':''}${j.minFollowers?`<span class="chip">Min. ${num(j.minFollowers)} followers</span>`:''}</div>
+    <p class="d">${esc(j.deskripsi)}</p>
+    <div class="job-f"><div><div class="fee">${rp(j.fee)}</div></div><div class="small" style="font-weight:800">${s.ended?'⏰':'⏳'} ${s.txt}${j.kuota?` · ${num(j.kuota)} slot`:''}</div>${aksi}</div></article>`;
+}
+const STATUS = {dikirim:['wait','⏳ Menunggu review admin'], diterima:['ok','Diterima · menunggu materi'], ditolak:['bad','Belum cocok'], report_submitted:['wait','Menunggu konfirmasi admin'], report_approved:['ok','Report disetujui · belum dibayar'], paid:['ok','Sudah dibayarkan']};
+function statusChip(a){ const [c,t] = STATUS[a.status] || ['wait','Menunggu pembaruan']; return `<span class="chip ${c==='ok'?'ok':c==='bad'?'bad':'orange'}">${t}</span>`; }
+
+/* ---------- tab: dashboard ---------- */
+function tabDash(u){
+  const p = persen(u), open = myJobs(u).filter(j => !sisa(j.deadline).ended), mine = db.apps.filter(a => a.userId === u.id);
+  const ok = mine.filter(a => a.status === 'diterima'), total = ok.reduce((s,a) => s + (a.snap?.fee || 0), 0);
+  const prog = u.profil && lengkap(u);
+  const latest = [...open].sort((a,b) => b.createdAt - a.createdAt).slice(0,2);
+  return `<div class="hero-card">${mascot(96)}<div>
+      <h2>Halo, ${esc(first(u.profil?.nama || u.nama))}! </h2>
+      ${prog ? `<p>Profil kamu sudah lengkap. Ada <b>${open.length} job</b> yang bisa kamu ambil sekarang.</p><button class="btn dark" data-act="tab" data-id="job">Lihat Job Running </button>`
+             : `<p>Lengkapi profil dulu supaya bisa mengambil job. Kelengkapan kamu ${p}%.</p><div class="bar-prog" style="margin-bottom:14px"><i style="width:${p}%"></i></div><button class="btn dark" data-act="tab" data-id="profil">Lengkapi Profil </button>`}
+    </div></div>
+    ${installEvt ? '<div class="install"><span> Pasang PLAPI di perangkat ini</span><button class="btn sm primary" data-act="pasang">Pasang</button></div>' : ''}
+    ${panelReferral(u)}
+    <div class="stats"><div class="stat"><small>Job tersedia</small><strong>${open.length}</strong></div><div class="stat"><small>Job saya</small><strong>${mine.length}</strong></div>
+      <div class="stat"><small>Diterima</small><strong>${ok.length}</strong></div><div class="stat"><small>Total fee diterima</small><strong>${rp(total)}</strong></div></div>
+    <div class="two"><div><div class="sectitle"><h2>Campaign terbaru</h2><button class="link" data-act="tab" data-id="job">Semua →</button></div>
+        ${prog ? `<div class="jobs" style="grid-template-columns:1fr">${latest.map(j => jobCard(u,j)).join('') || '<div class="empty"><div class="em"></div><h3>Belum ada job</h3><p class="muted">Kami kabari lewat notifikasi begitu brand membuat campaign.</p></div>'}</div>`
+               : '<div class="empty"><div class="em"></div><h3>Job terkunci</h3><p class="muted" style="margin-bottom:12px">Lengkapi profil untuk membuka job.</p><button class="btn primary" data-act="tab" data-id="profil">Isi Profil</button></div>'}</div>
+      <div><div class="card"><h2 style="font-size:20px;margin-bottom:8px">Checklist profil</h2>${wajib(u).map(x => `<div class="check ${x.ok?'done':''}"><i>${x.ok?'':''}</i><span>${x.l}</span></div>`).join('')}</div>
+        <div class="card flat" style="margin-top:16px;background:var(--sky)"><b> Notifikasi campaign</b><p class="small" style="margin:4px 0 10px">${notifStatusText()}</p>${notifButton()}</div>
+        ${CONFIG.modeUji ? demoPanel() : ''}</div></div>`;
+}
+function notifStatusText(){
+  if (!('Notification' in window)) return 'Browser ini belum mendukung notifikasi perangkat. Notifikasi di dalam aplikasi tetap aktif.';
+  return {granted:'Aktif. Notifikasi muncul saat aplikasi terbuka atau berjalan di latar belakang.', denied:'Diblokir. Aktifkan lewat pengaturan situs di browser.', default:'Aktifkan agar campaign baru muncul sebagai notifikasi perangkat.'}[Notification.permission];
+}
+const notifButton = () => ('Notification' in window && Notification.permission === 'default') ? '<button class="btn sm primary" data-act="izin">Aktifkan Notifikasi</button>' : '';
+function demoPanel(){
+  return `<div class="card flat" style="margin-top:16px;background:var(--lilac)"><b> Mode uji</b><p class="small" style="margin:4px 0 10px">Aplikasi brand belum tersambung. Tombol ini meniru brand yang membuat campaign.</p>
+    <div class="acts" style="display:grid;gap:8px"><button class="btn sm primary" data-act="simBaru">Simulasi campaign baru</button><button class="btn sm" data-act="simTerima">Simulasi job diterima admin</button></div></div>`;
+}
+
+/* ---------- tab: profil ---------- */
+const cartPills = (name, val, off) => `<div class="pills ${off?'off':''}" id="pills_${name}">${['Ada','Tidak ada'].map(o => `<label class="pill"><input type="radio" name="${name}" value="${o}" ${val===o?'checked':''}><span>${o==='Ada'?' ':''}${o}</span></label>`).join('')}</div>`;
+function socialBlock(kind, p, cartName){
+  const v = p[kind] ?? '', S = SOC[kind];
+  return `<div class="card" style="margin-bottom:18px"><h2 style="font-size:20px;margin-bottom:10px">${S.ikon} ${S.nama}</h2>
+    <div class="field"><label for="f_${kind}">Link ${S.nama}</label><input id="f_${kind}" name="${kind}" type="text" inputmode="url" data-social="${kind}" placeholder="${S.contoh}" value="${esc(v)}" autocapitalize="off" autocomplete="off">
+      <div class="hint">Isi tanda <b>-</b> jika tidak punya.</div><div id="pv_${kind}">${preview(kind, v)}</div></div>
+    ${cartName ? `<div class="field" style="margin:0"><span class="lbl">Keranjang kuning</span>${cartPills(cartName, p[cartName], v.trim() === '-')}</div>` : ''}</div>`;
+}
+function tabProfil(u){
+  const p = u.profil || {}, pr = persen(u);
+  return `<div class="pagehead"><div><h1>Profil kamu </h1><div class="muted">Semua kolom wajib diisi. Jika tidak ada, isi tanda <b>-</b></div></div><span class="chip ${pr===100?'ok':'orange'}">${pr}% lengkap</span></div>
+    <form data-form="profil" novalidate><div id="err"></div>
+    <div class="two"><div>
+      <div class="card" style="margin-bottom:18px"><h2 style="font-size:20px;margin-bottom:10px"> Data diri</h2>
+        ${input('nama','Nama lengkap','text',`value="${esc(p.nama ?? '')}" autocomplete="name"`)}
+        ${input('wa','No. WhatsApp aktif','tel',`value="${esc(p.wa ?? '')}" inputmode="tel" autocomplete="tel"`,' Pastikan nomor tidak salah. Hanya admin PLAPI yang bisa melihat nomor ini untuk menghubungi kamu.')}
+        ${isCreator(u) ? `<div class="field" style="margin:0"><span class="lbl">Apakah kamu menerima barter produk?</span><div class="pills">${['Ya','Tidak'].map(o => `<label class="pill"><input type="radio" name="barter" value="${o}" ${p.barter===o?'checked':''}><span>${o==='Ya'?' ':''}${o}</span></label>`).join('')}</div></div>` : ''}
+      </div>
+      ${socialBlock('shopee', p)}${socialBlock('threads', p)}</div>
+      <div>${socialBlock('tiktok', p, 'tiktokCart')}${socialBlock('instagram', p, 'igCart')}</div></div>
+    <div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:6px">Akun tambahan</h2><p class="muted small">Punya akun lain? Tekan tombol di bawah, pilih platform, lalu isi linknya.</p>
+      <div id="akunList">${(p.akunTambahan||[]).map(akunRow).join('')}</div>
+      <button type="button" class="btn" data-act="akunMenu">+ Tambah akun</button>
+      <div id="akunPilih" hidden style="display:none;gap:8px;flex-wrap:wrap;margin-top:10px">${Object.keys(AKUN).map(n => `<button type="button" class="btn sm" data-act="akunAdd" data-id="${n}">${n}</button>`).join('')}</div></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn primary">Simpan Profil </button><button type="button" class="btn" data-act="keluar">Keluar</button></div></form>`;
+}
+
+/* ---------- tab: job running ---------- */
+function tabJob(u){
+  if (!myJobs(u).length) return `<div class="pagehead"><h1>Pilihan Job</h1></div><div class="empty"><h3>Belum tersedia</h3><p class="muted">Pilihan job belum tersedia karena admin belum menginput job. Silakan cek kembali nanti.</p></div>`;
+  if (!lengkap(u)) return `<div class="pagehead"><h1>Job Running </h1></div><div class="empty"><div class="em"></div><h3>Lengkapi profil dulu ya</h3><p class="muted" style="margin:4px 0 14px">Brand butuh data kamu sebelum job bisa diambil. Kelengkapan: ${persen(u)}%.</p><button class="btn primary" data-act="tab" data-id="profil">Isi Profil</button></div>`;
+  return `<div class="pagehead"><div><h1>Job Running </h1><div class="muted">Campaign yang sedang buka untuk ${TIPE[u.tipe].nama}</div></div></div>
+    ${Source.isDemo() ? '<div class="note">Ini job <b>contoh</b> untuk tampilan. Job asli muncul setelah PLAPI tersambung ke aplikasi brand.</div>' : ''}
+    <div class="filters"><div class="field"><input id="q" type="search" placeholder=" Cari job atau brand…" value="${esc(F.q)}" aria-label="Cari"></div>
+      <div class="seg">${['','TikTok','Instagram','Shopee','Facebook','YouTube','Threads'].map(k => [k, k || 'Semua']).map(([k,l]) => `<button class="${F.plat===k?'on':''}" data-act="plat" data-id="${k}">${l}</button>`).join('')}</div>
+      <div class="field"><select data-sort aria-label="Urutkan"><option value="baru" ${F.sort==='baru'?'selected':''}>Terbaru</option><option value="fee" ${F.sort==='fee'?'selected':''}>Fee tertinggi</option><option value="dl" ${F.sort==='dl'?'selected':''}>Deadline terdekat</option></select></div></div>
+    <div class="jobs" id="joblist">${jobListHTML(u)}</div>`;
+}
+function jobListHTML(u){
+  const q = F.q.trim().toLowerCase();
+  const l = myJobs(u).filter(j => !sisa(j.deadline).ended || appOf(u,j.id))
+    .filter(j => !q || (j.judul + ' ' + j.brand + ' ' + j.kategori).toLowerCase().includes(q)).filter(j => !F.plat || j.platform === F.plat)
+    .sort((a,b) => F.sort === 'fee' ? b.fee - a.fee : F.sort === 'dl' ? a.deadline.localeCompare(b.deadline) : b.createdAt - a.createdAt);
+  return l.map(j => jobCard(u,j)).join('') || '<div class="empty" style="grid-column:1/-1"><div class="em"></div><h3>Tidak ada job yang cocok</h3><p class="muted">Coba ubah kata kunci atau filter.</p></div>';
+}
+
+/* ---------- materi & jenis report ---------- */
+const isEngagementJob = a => /like|komen|comment|follow/i.test(String((a.snap||{}).kategori||'')+' '+String((a.snap||{}).judul||''));
+const platformKey = a => String(a.snap?.platform || a.data?.platform || '').toLowerCase();
+const materialValue = (m, ...keys) => { for (const k of keys) if (m && m[k] != null && String(m[k]).trim()) return String(m[k]); return ''; };
+const firstUrl = v => (String(v).match(/https?:\/\/\S+/i) || [v])[0];
+function renderMaterials(mats){
+  return mats.map((m,i)=>{
+    const link=materialValue(m,'link','driveLink','materiLink','url');
+    const teks=materialValue(m,'teks','caption','teksVideo','komentar','copyText');
+    const produk=materialValue(m,'produk','productLink','tautanProduk');
+    const ket=materialValue(m,'keterangan','note','keteranganTambahan');
+    return `<div class="card flat" style="margin:10px 0;background:var(--sky)"><b>Materi ${i+1}</b>
+      <p class="small" style="margin-top:8px"><b>LINK DRIVE / LINK MATERI:</b><br>${link?`<a href="${esc(normUrl(link)||link)}" target="_blank" rel="noopener">${esc(link)}</a>`:'-'}</p>
+      <p class="small" style="margin-top:8px"><b>CAPTION / TEKS VIDEO / KOMEN (TINGGAL COPAS):</b><br>${esc(teks||'-').replace(/\n/g,'<br>')}</p>
+      <p class="small" style="margin-top:8px"><b>TAUTKAN PRODUK:</b><br>${produk?`<a href="${esc(normUrl(firstUrl(produk))||firstUrl(produk))}" target="_blank" rel="noopener">${esc(produk)}</a>`:'-'}</p>
+      <p class="small" style="margin-top:8px"><b>KETERANGAN TAMBAHAN:</b><br>${esc(ket||'-')}</p>
+      ${teks?`<button class="btn sm" type="button" data-act="copyText" data-id="${esc(teks)}">Salin teks</button>`:''}</div>`;
+  }).join('');
+}
+/* ---------- tab: job saya ---------- */
+function tabSaya(u){
+  const mine = db.apps.filter(a => a.userId === u.id).sort((a,b) => b.at - a.at);
+  return `<div class="pagehead"><div><h1>Job Saya</h1><p class="muted">Materi, laporan pengerjaan, dan status pembayaran.</p></div></div>
+    ${panelReferral(u)}
+    ${mine.length ? `<div class="jobs">${mine.map(a => {
+      const s = a.snap || {}, d = a.data || {}, mats = Array.isArray(a.materials) ? a.materials : [];
+      const report = a.report || {};
+      const platform = platformKey(a);
+      const isTaskEngagement = isEngagementJob(a);
+      const reports = a.reports || {};
+      const repForm = i => reports[i] ? `<div class="note">Report ${i+1}: <b>sudah dikirim</b></div>` : `<form data-form="report" data-id="${esc(a.id)}" class="card flat" style="margin:10px 0"><h3 style="font-size:17px">REPORT ${i+1}</h3><input type="hidden" name="mi" value="${i}">
+        <div class="field"><label>Username ${esc(s.platform || 'TikTok')}</label><input name="username" required placeholder="@username"></div>
+        ${isTaskEngagement ? '<div class="field"><label>Bukti pengerjaan (screenshot)</label><input name="proof" type="file" accept="image/*" required></div>' : '<div class="field"><label>Link posting</label><input name="postLink" type="url" placeholder="https://..." required></div>'}
+        <button class="btn primary block">Kirim Report ${i+1}</button></form>`;
+      const materialHTML = mats.map((m,i) => renderMaterials([m]).replace('Materi 1<', `Materi ${i+1}<`) + repForm(i)).join('');
+      const reportForm = '';
+      return `<article class="job"><div class="job-h"><div class="bav" style="background:${bavColor(s.brand)}">${esc(initial(s.brand))}</div><div class="t"><small>${esc(s.brand)}</small><h3>${esc(s.judul)}</h3></div></div>
+        <div class="chips"><span class="chip">${esc(s.platform)}</span><span class="chip">${num(d.followers || 0)} followers</span>${d.gmv != null ? `<span class="chip sky">GMV ${rp(d.gmv)}</span>` : ''}${d.cart ? `<span class="chip">${esc(d.cart)}</span>` : ''}</div>
+        <p class="small muted">Diambil ${jam(a.at)}${a.sync === 'pending' ? ' · menunggu terkirim ke server' : ''}</p>
+        <div class="job-f"><div class="fee">${rp(s.fee || 0)}</div>${statusChip(a)}</div>
+        <button class="btn sm" type="button" data-act="again" data-id="${esc(a.jobId)}">+ Daftar lagi pakai akun lain</button>
+        ${a.status === 'diterima' ? `<div class="note"><b>${mats.length?'MATERI TERSEDIA ! Langsung gas upload yaa':'MATERI SEDANG DISIAPKAN'}</b><br>${mats.length?'Materi dari admin sudah tersedia. Buka materi sebelum mulai mengerjakan.':'Mohon ditunggu, materi sedang disiapkan brand! Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin nantinya.'}</div>${mats.length ? `<button class="btn primary block" type="button" data-act="toggleMaterials" data-id="${esc(a.id)}">📂 Ambil Materi (${mats.length})</button><div id="materials_${esc(a.id)}" hidden><h3 style="font-size:17px;margin-top:12px">MATERI CAMPAIGN</h3>${materialHTML}</div>${reportForm}` : ''}` : ''}
+        ${a.status === 'report_approved' ? `<div class="note">Report disetujui admin. Fee ${rp(s.fee||0)} tercatat di saldo dengan status belum dibayar.</div>` : ''}
+      </article>`;
+    }).join('')}</div>` : '<div class="empty"><div class="em"></div><h3>Belum ada job diambil</h3><p class="muted" style="margin:4px 0 14px">Yuk cari job yang cocok.</p><button class="btn primary" data-act="tab" data-id="job">Lihat Job Running</button></div>'}`;
+}
+/* ---------- portal ambil job ---------- */
+let again = null;
+const linkKey = v => String(v || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/(\?(?!id=).*|\/+)$/, '').replace(/\/+$/, '');
+function portalView(u, j){
+  const a = again === j.id ? null : appOf(u, j.id), s = sisa(j.deadline), p = u.profil || {};
+  if (a && a.status === 'diterima') return tabSaya(u);
+  const left = `<div class="card"><div class="job-h"><div class="bav" style="background:${bavColor(j.brand)}">${esc(initial(j.brand))}</div><div class="t"><small>${j.sumber==='admin'?' Job dari admin':' Dari brand'} · ${esc(j.brand)}</small><h2 style="font-size:24px;line-height:1.2">${esc(j.judul)}</h2></div></div>
+    <div class="chips" style="margin:14px 0"><span class="chip ${j.platform==='TikTok'?'dark':'lilac'}">${j.platform}</span><span class="chip ${j.untuk==='creator'?'sky':'orange'}">${TIPE[j.untuk]?.nama || 'Creator & Buzzer'}</span><span class="chip">${esc(j.kategori)}</span>${j.barter?'<span class="chip lilac"> Barter produk</span>':''}</div>
+    <p>${esc(j.deskripsi)}</p>
+    <div class="kv"><div><span>Fee</span>${rp(j.fee)}</div><div><span>Batas pendaftaran</span>${tgl(j.deadline)} · ${s.txt}</div>${j.kuota?`<div><span>Kuota</span>${num(j.kuota)} orang</div>`:''}${j.minGmv?`<div><span>Minimal GMV</span>${rp(j.minGmv)}</div>`:''}${j.minFollowers?`<div><span>Minimal followers</span>${num(j.minFollowers)}</div>`:''}</div>
+    ${j.ketentuan.length ? `<b>Ketentuan</b><ul class="rules">${j.ketentuan.map(k => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}
+    ${j.barter && p.barter === 'Tidak' ? '<div class="note" style="margin:14px 0 0"> Job ini memakai barter produk, sedangkan di profil kamu menjawab <b>tidak menerima barter</b>.</div>' : ''}</div>`;
+  let right;
+  if (a?.justSent) right = `<div class="card success"><div class="em"></div><h2>Job berhasil diambil!</h2><p class="muted" style="margin:6px 0 16px">Data kamu sudah masuk. Admin PLAPI akan meninjau dan menghubungi lewat WhatsApp jika kamu terpilih.</p><button class="btn primary" data-act="tab" data-id="saya">Lihat Job Saya</button></div>`;
+  else if (a) right = `<div class="card success"><div class="em"></div><h2>Kamu sudah mengambil job ini</h2><div style="margin:12px 0">${statusChip(a)}</div><button class="btn" data-act="tab" data-id="saya">Lihat Job Saya</button></div>`;
+  else if (s.ended) right = '<div class="card success"><div class="em">⏰</div><h2>Job sudah ditutup</h2></div>';
+  else {
+    const kind = j.platform.toLowerCase(), hasCart = kind === 'tiktok' || kind === 'shopee', link = p[kind] && p[kind] !== '-' ? p[kind] : '';
+    right = `<div class="card"><h2 style="font-size:22px;margin-bottom:12px">Isi data pengambilan job</h2>
+      <form data-form="ambil" data-id="${esc(j.id)}" novalidate><div id="err"></div>
+      <div class="field"><label>Nama</label><input type="text" name="nama" value="${esc(p.nama)}" readonly></div>
+      <div class="field"><label>No. WhatsApp<span class="lock"> hanya admin yang melihat</span></label><input type="text" value="+${esc(p.wa)}" readonly></div>
+      <div class="field"><label for="f_link">Link ${j.platform}</label><input id="f_link" name="link" type="text" inputmode="url" data-social="${kind}" value="${esc(link)}" placeholder="${SOC[kind].contoh}" autocapitalize="off"><div id="pv_${kind}">${preview(kind, link)}</div></div>
+      <div class="field"><label for="f_fol">Followers</label><input id="f_fol" name="followers" type="number" inputmode="numeric" min="0" placeholder="contoh: 12500"></div>
+      ${(hasCart && j.untuk === 'creator') || j.minGmv > 0 ? '<div class="field"><label for="f_gmv">GMV (Rp)</label><input id="f_gmv" name="gmv" type="number" inputmode="numeric" min="0" placeholder="contoh: 5000000"><div class="hint">Isi 0 jika belum ada.</div></div>' : ''}
+      ${hasCart ? `<div class="field"><span class="lbl">Keranjang kuning</span>${cartPills('cart', kind === 'tiktok' ? p.tiktokCart : '')}</div>` : ''}
+      <label class="agree"><input type="checkbox" name="bersedia"><span>Saya bersedia mengikuti job ini sesuai ketentuan brand.</span></label>
+      <button class="btn primary block" style="margin-top:18px">Kirim & Ambil Job </button></form></div>`;
+  }
+  return `<div class="pagehead"><button class="btn sm" data-act="tutup">← Kembali</button></div><div class="portal">${left}${right}</div>`;
+}
+
+/* ---------- panel notifikasi ---------- */
+function panelView(u){
+  const n = u.notifs || [];
+  return `<div class="sheet" data-act="tutupPanel"><div class="sheet-in" onclick="event.stopPropagation()"><div class="sheet-h"><h2> Notifikasi</h2><button class="btn sm" data-act="tutupPanel">Tutup</button></div>
+    ${notifButton() ? `<div class="note">${notifStatusText()}<div style="margin-top:8px">${notifButton()}</div></div>` : ''}
+    ${n.length ? n.map(x => `<button class="nitem ${x.read?'':'unread'}" data-act="buka" data-id="${esc(x.jobId)}"><span class="ni"></span><span><b>Campaign baru: ${esc(x.judul)}</b><small>${esc(x.brand)} · ${rp(x.fee)} · ${jam(x.at)}</small></span></button>`).join('')
+      : '<div class="empty"><div class="em"></div><h3>Belum ada notifikasi</h3><p class="muted">Campaign baru dari brand akan muncul di sini.</p></div>'}</div></div>`;
+}
+
+/* ---------- shell ---------- */
+function tabGroup(){ return `<div class="pagehead"><div><h1>Grup PLAPI</h1><p class="muted">Gabung komunitas untuk menerima informasi dan update PLAPI.</p></div></div><div class="card"><h2>Komunitas PLAPI</h2><p class="muted">Tekan tombol di bawah untuk membuka tautan undangan grup WhatsApp PLAPI.</p><button class="btn primary" data-act="joinGroup">Gabung Grup PLAPI</button></div>`; }
+const TABS = [['dash','','Beranda'],['job','','Pilihan Job'],['group','','Grup PLAPI'],['profil','','Profil']];
+function shell(u){
+  const j = portal && jobs.find(x => x.id === portal);
+  const body = j ? portalView(u, j) : tab === 'dash' ? tabDash(u) : tab === 'profil' ? tabProfil(u) : tab === 'job' ? tabJob(u) : tab === 'group' ? tabGroup() : tabSaya(u);
+  const n = unread(u);
+  return `<header class="bar"><div class="bar-in"><div class="logo" style="font-size:24px">${mascot(34)}PL<b>API</b></div>
+      <nav class="tabsnav" aria-label="Menu">${TABS.map(([k,i,l]) => `<button class="${tab===k&&!portal?'on':''}" data-act="tab" data-id="${k}">${i} ${l}</button>`).join('')}</nav>
+      <div class="bar-r"><button class="iconbtn" data-act="panel" aria-label="Notifikasi, ${n} belum dibaca">${n ? `<i class="badge">${n}</i>` : ''}</button><button class="btn sm" data-act="keluar">Keluar</button></div></div></header>
+    <main class="page">${body}</main>
+    <nav class="bottom" aria-label="Menu">${TABS.map(([k,i,l]) => `<button class="${tab===k&&!portal?'on':''}" data-act="tab" data-id="${k}"><span>${i}</span>${l.replace('Job Running','Job')}</button>`).join('')}</nav>
+    ${panel ? panelView(u) : ''}${adminLock()}${adminOverlay()}`;
+}
+/* Dipakai pembaruan otomatis: jangan gambar ulang saat pengguna sedang mengisi form. */
+function renderAman(){ if (!document.querySelector('main form[data-dirty]')) render(); }
+function render(){
+  const u = me();
+  $('#root').innerHTML = u ? shell(u) : landing();
+  if (u && panel){ (u.notifs || []).forEach(n => n.read = true); save(); }
+}
+
+/* ================= AKSI ================= */
+function bukaPortal(id){ portal = id; panel = false; history.pushState({portal:id}, ''); render(); scrollTo(0,0); }
+const A = {
+  adminOpen(){ location.href = 'admin.html'; },
+  adminClose(){ adminModal = false; render(); },
+  adminLogout(){ adminLoggedIn = false; adminModal = false; render(); },
+  mode: id => { authMode = id; render(); },
+  toggleReferral(){ const el = $('#referralBox'); if (el) el.hidden = !el.hidden; },
+  copyReferral(){ const u=me(); if (!u?.referralCode) return; navigator.clipboard?.writeText(u.referralCode).then(()=>toast('Kode referral berhasil disalin.')).catch(()=>toast('Kode referral: '+u.referralCode)); },
+  again: id => { again = id; bukaPortal(id); },
+  toggleMaterials: id => { const el=document.getElementById('materials_'+id); if(el){el.hidden=!el.hidden; const b=document.querySelector(`[data-act=\"toggleMaterials\"][data-id=\"${CSS.escape(id)}\"]`); if(b)b.textContent=el.hidden?'📂 Ambil Materi':'Tutup Materi';} },
+  copyText: text => { const v=text.replace(/&#10;/g,'\n'); navigator.clipboard?.writeText(v).then(()=>toast('Teks materi berhasil disalin.')).catch(()=>toast('Tidak dapat menyalin otomatis.')); },
+  togglePassword: id => { const el=document.getElementById('f_'+id); const btn=document.querySelector(`[data-act="togglePassword"][data-id="${id}"]`); if(!el||!btn)return; el.type=el.type==='password'?'text':'password'; btn.textContent=el.type==='password'?'Lihat':'Sembunyikan'; },
+  tipe: id => { authType = id; },
+  tab: id => { portal = null; panel = false; tab = id; render(); scrollTo(0,0); },
+  joinGroup(){ if(CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl,'_blank','noopener'); else toast('Tautan undangan grup belum diatur admin PLAPI.'); },
+  keluar(){ sid = null; store.set('plapi.session', null); portal = null; panel = false; tab = 'dash'; render(); },
+  plat: id => { F.plat = id; render(); },
+  ambil: id => { if (!lengkap(me())) { A.tab('profil'); return toast('Lengkapi profil dulu ya '); } bukaPortal(id); },
+  tutup(){ if (history.state?.portal) history.back(); else { portal = null; render(); } },
+  panel(){ panel = true; render(); },
+  tutupPanel(){ panel = false; render(); },
+  buka(id){ if (jobs.some(j => j.id === id)) { if (!lengkap(me())) { A.tab('profil'); return toast('Lengkapi profil dulu ya '); } bukaPortal(id); } },
+  async izin(){ try { await Notification.requestPermission(); } catch {} render(); },
+  async pasang(){ if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; render(); },
+  simBaru(){
+    const r = DEMO_BARU[Math.floor(Math.random() * DEMO_BARU.length)], id = 'demo' + uid();
+    (db.demoJobs ||= []).push({id, untuk:r[0], platform:r[1], kategori:r[2], judul:r[3], brand:r[4], sumber:'brand', fee:r[5], kuota:20, minFollowers:r[6], barter:false, deadline:iso(5), deskripsi:'Campaign baru dari brand (simulasi). Ikuti arahan konten sesuai brief.', ketentuan:['Ikuti brief brand','Konten tayang sebelum batas waktu'], createdAt:Date.now()});
+    save(); refreshJobs();
+  },
+  simTerima(){ const a = db.apps.find(x => x.userId === sid && x.status === 'dikirim'); if (!a) return toast('Belum ada job yang menunggu review.'); a.status = 'diterima'; save(); toast(' Job diterima admin (simulasi)'); render(); }
+};
+A.akunMenu = () => { tandaiProfil(); const m = $('#akunPilih'); m.hidden = !m.hidden; m.style.display = m.hidden ? 'none' : 'flex'; };
+A.akunAdd = nama => { $('#akunList').insertAdjacentHTML('beforeend', akunField(nama, '')); A.akunMenu(); tandaiProfil(); $('#akunList').lastElementChild.querySelector('input').focus(); };
+document.addEventListener('click', e => { const x = e.target.closest('[data-act="akunDel"]'); if (x){ tandaiProfil(); x.closest('[data-akun]').remove(); } });
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && el.type !== 'radio') A[el.dataset.act]?.(el.dataset.id); });
+document.addEventListener('change', e => {
+  if (e.target.name === 'tipe') authType = e.target.value;
+  if (e.target.matches('[data-sort]')){ F.sort = e.target.value; const l = $('#joblist'); if (l) l.innerHTML = jobListHTML(me()); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  const form = t.closest('main form'); if (form) form.dataset.dirty = '1';
+  if (t.id === 'q'){ F.q = t.value; const l = $('#joblist'); if (l) l.innerHTML = jobListHTML(me()); }
+  if (t.dataset.social){
+    const k = t.dataset.social, pv = $('#pv_' + k); if (pv) pv.innerHTML = preview(k, t.value);
+    const pills = $('#pills_' + (k === 'tiktok' ? 'tiktokCart' : k === 'instagram' ? 'igCart' : ''));
+    if (pills && t.name === k) pills.classList.toggle('off', t.value.trim() === '-');
+  }
+});
+const kolomSalah = m => {
+  const akun = m.match(/^Akun tambahan (\w+)/); if (akun) return $(`#akunList [data-akun="${akun[1]}"] input`);
+  const cart = m.match(/keranjang kuning (TikTok|Instagram)/); if (cart) return $(`input[name="${cart[1] === 'TikTok' ? 'tiktokCart' : 'igCart'}"]`);
+  const link = m.match(/^Link (TikTok|Shopee|Instagram|Threads)/); if (link) return $(`input[name="${link[1].toLowerCase()}"]`);
+  const k = /^Nama/.test(m) ? 'nama' : /WhatsApp/.test(m) ? 'wa' : /barter/.test(m) ? 'barter' : '';
+  return k ? $(`form[data-form="profil"] [name="${k}"]`) : null;
+};
+const err = m => {
+  const el = $('#err'); el.innerHTML = `<div class="error" role="alert">${esc(m)}</div>`;
+  const f = el.closest('form[data-form="profil"]') ? kolomSalah(m) : null;
+  if (!f) return el.scrollIntoView({block:'center'});
+  const box = f.closest('.field') || f.closest('.card');
+  box.scrollIntoView({block:'center'}); f.focus({preventScroll:true});
+  box.style.outline = '3px solid #d6382f'; box.style.outlineOffset = '4px';
+  setTimeout(() => { box.style.outline = ''; box.style.outlineOffset = ''; }, 6000);
+  toast(m);
+};
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const kind = e.target.dataset.form; if (!kind) return;
+  const f = Object.fromEntries(new FormData(e.target)), u = me();
+  if (kind === 'admin'){
+    location.href = 'admin.html';
+  } else if (kind === 'daftar'){
+    const email = (f.email || '').trim().toLowerCase(), wa = normWa(f.wa || '');
+    if (!TIPE[f.tipe]) return err('Pilih dulu: Creator, Buzzer, atau Creator & Buzzer.');
+    if (!(f.nama || '').trim()) return err('Nama wajib diisi.');
+    if (!/^62\d{8,13}$/.test(wa)) return err('Nomor WhatsApp tidak valid. Contoh: 081234567890');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return err('Email tidak valid.');
+    if ((f.pass || '').length < 8) return err('Password minimal 8 karakter.');
+    if (f.pass !== f.pass2) return err('Password dan ulangi password tidak sama.');
+    if (db.users.some(x => x.email === email)) return err('Email sudah terdaftar. Silakan masuk.');
+    const kodeReferral = String(f.referral || '').trim().toUpperCase();
+    if (kodeReferral && !cariPemilikReferral(kodeReferral, null)) return err('Kode referral tidak ditemukan. Periksa kembali kode yang dimasukkan.');
+    const nu = {id:uid(), tipe:f.tipe, nama:f.nama.trim(), wa, email, passHash: await hash(f.pass), profil:{nama:f.nama.trim(), wa}, notifs:[], referredByCode:kodeReferral || null, wallet:{saldo:0,transaksi:[]}};
+    db.users.push(nu); save(); sid = nu.id; store.set('plapi.session', sid); tab = 'profil'; render(); cekJobBaru(); syncMember();
+    toast(' Akun berhasil dibuat! Selamat bergabung di PLAPI.');
+     if (CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl, '_blank', 'noopener');
+  } else if (kind === 'masuk'){
+    const email = (f.email || '').trim().toLowerCase(), x = db.users.find(v => v.email === email);
+    if (!x) return err('Akun belum terdaftar. Silakan daftar dulu.');
+    if (x.passHash !== await hash(f.pass || '')) return err('Password salah.');
+    sid = x.id; store.set('plapi.session', sid); tab = 'dash'; render(); cekJobBaru();
+     if (CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl, '_blank', 'noopener');
+  } else if (kind === 'profil'){
+    const p = {nama:(f.nama || '').trim(), wa:(f.wa || '').trim(), tiktok:(f.tiktok || '').trim(), shopee:(f.shopee || '').trim(), instagram:(f.instagram || '').trim(), threads:(f.threads || '').trim(), akunTambahan:[], barter:f.barter || ''};
+    if (!p.nama) return err('Nama lengkap wajib diisi.');
+    if (!/^62\d{8,13}$/.test(normWa(p.wa))) return err('No. WhatsApp tidak valid. Contoh: 081234567890');
+    p.wa = normWa(p.wa);
+    for (const k of ['tiktok','shopee','instagram','threads']){ const m = checkLink(k, p[k]); if (m) return err(`Link ${SOC[k].nama}: ${m}`); if (p[k] !== '-') p[k] = normUrl(p[k]); }
+    for (const row of document.querySelectorAll('#akunList [data-akun]')){
+      const nama = row.dataset.akun, v = row.querySelector('input').value.trim();
+      if (!v || v === '-') continue;
+      if (!AKUN[nama]){ p.akunTambahan.push(v); continue; }
+      const url = normUrl(v);
+      if (!url || !AKUN[nama].host.test(new URL(url).hostname)) return err(`Akun tambahan ${nama}: link tidak sesuai. Contoh: ${AKUN[nama].contoh}`);
+      p.akunTambahan.push(`${nama}: ${url}`);
+    }
+    p.tiktokCart = p.tiktok === '-' ? '-' : f.tiktokCart || ''; p.igCart = p.instagram === '-' ? '-' : f.igCart || '';
+    if (!p.tiktokCart) return err('Pilih keranjang kuning TikTok: ada atau tidak ada.');
+    if (!p.igCart) return err('Pilih keranjang kuning Instagram: ada atau tidak ada.');
+    if (isCreator(u) && !p.barter) return err('Jawab dulu: apakah kamu menerima barter produk?');
+    u.profil = p; u.nama = p.nama; u.wa = p.wa;
+    if (lengkap(u) && !u.referralCode) {
+      let code = buatKodeReferral(u), base = code, n = 2;
+      while (db.users.some(x => x.id !== u.id && x.referralCode === code)) code = base + n++;
+      u.referralCode = code;
+      if (u.referredByCode && !u.referralProfileBonusPaid) {
+        const inviter = cariPemilikReferral(u.referredByCode, u.id);
+        if (inviter) { catatSaldo(inviter, 50, `Bonus referral profil anggota ${u.nama}`, `ref-profile-${u.id}`); u.referralProfileBonusPaid = true; }
+      }
+    }
+    save(); tab = 'dash'; render(); scrollTo(0,0); toast(' Profil tersimpan! Kode referral kamu sudah tersedia. Job sudah terbuka.'); syncMember();
+  } else if (kind === 'ambil'){
+    const j = jobs.find(x => x.id === e.target.dataset.id); if (!j || !u) return;
+    if (appOf(u, j.id) && again !== j.id) return; if (sisa(j.deadline).ended) return err('Job ini sudah ditutup.');
+    const k = j.platform.toLowerCase(), hasCart = k === 'tiktok' || k === 'shopee', m = checkLink(k, f.link, false);
+    if (m) return err(`Link ${SOC[k].nama}: ${m}`);
+    if (db.apps.some(a => a.userId === u.id && a.jobId === j.id && linkKey(a.data?.link) === linkKey(normUrl(f.link)))) return err('Link akun ini sudah dipakai di job ini. Pakai akun lain.');
+    const fol = Number(f.followers);
+    if (f.followers === '' || !Number.isFinite(fol) || fol < 0) return err('Isi jumlah followers kamu.');
+    if (fol < j.minFollowers) return err(`Followers belum memenuhi syarat. Minimal ${num(j.minFollowers)}.`);
+    const needGmv = (hasCart && j.untuk === 'creator') || j.minGmv > 0;
+    if (needGmv && (f.gmv === '' || !(Number(f.gmv) >= 0))) return err('Isi GMV kamu (0 jika belum ada).');
+    if (needGmv && Number(f.gmv) < j.minGmv) return err(`GMV belum memenuhi syarat. Minimal ${rp(j.minGmv)}.`);
+    if (hasCart && !f.cart) return err('Pilih keranjang kuning: ada atau tidak ada.');
+    if (!f.bersedia) return err('Centang dulu pernyataan bersedia mengikuti job ini.');
+    const app = {id:uid(), userId:u.id, jobId:j.id, status:'dikirim', at:Date.now(), sync:'pending', justSent:true,
+      snap:{judul:j.judul, brand:j.brand, fee:j.fee, platform:j.platform, untuk:j.untuk},
+      data:{nama:u.profil.nama, wa:u.profil.wa, email:u.email, tipe:u.tipe, platform:j.platform, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, link:normUrl(f.link), followers:fol, ...(needGmv ? {gmv:Number(f.gmv)} : {}), ...(hasCart ? {cart:f.cart} : {}), bersedia:true}};
+    again = null; db.apps.push(app); save(); render(); scrollTo(0,0);
+    toast('Pendaftaran terkirim! Mohon ditunggu, materi sedang disiapkan brand. Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin.');
+    try { if (await Source.submit(app)) app.sync = 'terkirim'; } catch {} save();
+    setTimeout(() => { delete app.justSent; save(); }, 0);
+  }
+});
+
+
+/* Form report dan sinkronisasi status transaksi. */
+document.addEventListener('submit', async e => {
+  const form=e.target;
+  if(form.dataset.form!=='report') return;
+  e.preventDefault();
+  const app=db.apps.find(x=>x.id===form.dataset.id && x.userId===sid);
+  if(!app) return toast('Data job tidak ditemukan.');
+  const fd=new FormData(form), file=fd.get('proof');
+  const isEngagement=isEngagementJob(app);
+  const postLink=String(fd.get('postLink')||'').trim();
+  if(!String(fd.get('username')||'').trim()) return toast('Username platform wajib diisi.');
+  if(!isEngagement && !/^https?:\/\//i.test(postLink)) return toast('Link posting wajib diisi dengan URL yang valid.');
+  if(isEngagement && (!file || !file.size)) return toast('Screenshot pengerjaan wajib diunggah.');
+  let proofData='';
+  if(file && file.size){
+    if(file.size>1300000) return toast('Ukuran screenshot maksimal 1,3 MB.');
+    proofData=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>resolve('');r.readAsDataURL(file);});
+  }
+  app.report={username:String(fd.get('username')||'').trim(),postLink:isEngagement?'':postLink,proof:proofData,note:String(fd.get('note')||''),status:'submitted',statusLabel:'Menunggu konfirmasi admin',at:Date.now()};
+  const idx=+fd.get('mi')||0, rep=app.report; delete app.report;
+  if(!Source.isDemo()){
+    let ok=false; try{ok=(await fetch(apiBase()+'/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({applicationId:app.id,userId:app.userId,idx,report:rep})})).ok;}catch{}
+    if(!ok) return toast('Report gagal terkirim, coba lagi.');
+  }
+  app.reports={...app.reports,[idx]:{at:rep.at}}; save(); render();
+  toast('Report berhasil dikirim. Menunggu konfirmasi admin.');
+}, true);
+
+async function syncExtendedApplication(x,a){
+  if(!x||!a) return;
+  if(Array.isArray(x.materials)) a.materials=x.materials;
+  if(x.reports) a.reports=x.reports;
+  if(x.status && ['dikirim','diterima','ditolak','report_submitted','report_approved','paid'].includes(x.status)) a.status=x.status;
+  if(x.status==='report_approved' && !a.creatorFeeCredited){
+    const owner=db.users.find(u=>u.id===a.userId);
+    if(owner){catatSaldo(owner,Number(a.snap?.fee||0),`Job ${a.snap?.judul||''}`,`job-fee-${a.id}`);a.creatorFeeCredited=true;}
+    const member=db.users.find(u=>u.id===a.userId), referrer=member?.referredByCode?cariPemilikReferral(member.referredByCode,member.id):null;
+    if(referrer && !a.referralJobBonusPaid){catatSaldo(referrer,500,`${member.nama||member.profil?.nama||'Anggota'} sudah menyelesaikan JOB`, `ref-job-${a.id}`);a.referralJobBonusPaid=true;}
+  }
+  if(x.status==='paid'){
+    const owner=db.users.find(u=>u.id===a.userId);
+    for(const t of owner?.wallet?.transaksi||[]) if(t.unik===`job-fee-${a.id}`) t.status='sudah dibayarkan';
+  }
+}
+
+/* ================= JOB BARU & PWA ================= */
+async function syncMember(){
+  const u = me(); if (!u || Source.isDemo()) return;
+  const payload = JSON.stringify({id:u.id, tipe:u.tipe, nama:u.nama, wa:u.wa, email:u.email, createdAt:parseInt(String(u.id).slice(0,-5), 36) || Date.now(), profil:u.profil || {}, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, wallet:u.wallet||{saldo:0,transaksi:[]}});
+  if (u.mSync === payload) return;
+  try {
+    const r = await fetch(apiBase() + '/members', {method:'POST', headers:{'Content-Type':'application/json'}, body:payload});
+    if (r.ok){ u.mSync = payload; save(); }
+  } catch {}
+}
+async function refreshJobs(){
+  try { jobs = await Source.listJobs(); } catch { if (!jobs.length){ renderAman(); if (!window._offWarn){ window._offWarn = 1; toast('Server belum bisa dihubungi. Coba lagi sebentar lagi.'); } return; } }
+  cekJobBaru(); renderAman();
+  if (!Source.isDemo()) for (const a of db.apps.filter(x => x.sync === 'pending')){ try { if (await Source.submit(a)) { a.sync = 'terkirim'; save(); } } catch {} }
+  syncMember();
+  if (!Source.isDemo() && me()){
+    try {
+      const r = await fetch(apiBase() + '/applications?userId=' + encodeURIComponent(sid));
+      if (r.ok){
+        let ch = false;
+        for (const x of await r.json()){
+          const a = db.apps.find(v => v.id === x.id);
+          if (a){ const before=JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited}); await syncExtendedApplication(x,a); if(before!==JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited})) ch=true; }
+        }
+        if (ch){ save(); renderAman(); }
+      }
+    } catch {}
+  }
+}
+addEventListener('popstate', () => { portal = null; render(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (me()) render(); });
+addEventListener('storage', () => { db = store.get('plapi.db', db); sid = store.get('plapi.session', null); refreshJobs(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !Source.isDemo()) refreshJobs(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!Source.isDemo()) setInterval(() => { if (me()) refreshJobs(); }, CONFIG.pollMs);
+refreshJobs();
+</script>
+<script src="addon.js"></script>
+</body>
+</html>
