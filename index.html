@@ -929,11 +929,24 @@ document.addEventListener('submit', async e => {
     const kodeReferral = String(f.referral || '').trim().toUpperCase();
     if (kodeReferral && !cariPemilikReferral(kodeReferral, null)) return err('Kode referral tidak ditemukan. Periksa kembali kode yang dimasukkan.');
     const nu = {id:uid(), tipe:f.tipe, nama:f.nama.trim(), wa, email, passHash: await hash(f.pass), profil:{nama:f.nama.trim(), wa}, notifs:[], referredByCode:kodeReferral || null, wallet:{saldo:0,transaksi:[]}};
+    if (!Source.isDemo() && await syncAuth(nu) === 409) return err('Email sudah terdaftar. Silakan masuk.');
     db.users.push(nu); save(); sid = nu.id; store.set('plapi.session', sid); tab = 'profil'; render(); cekJobBaru(); syncMember();
     toast(' Akun berhasil dibuat! Selamat bergabung di PLAPI.');
      if (CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl, '_blank', 'noopener');
   } else if (kind === 'masuk'){
-    const email = (f.email || '').trim().toLowerCase(), x = db.users.find(v => v.email === email);
+    const email = (f.email || '').trim().toLowerCase(); let x = db.users.find(v => v.email === email);
+    if (!x && !Source.isDemo()){
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2, '0')).join('');
+      const r = await authApi('/auth/login', {email, passHash:await hash(f.pass || ''), key});
+      if (r.status === 0) return err('Tidak bisa terhubung ke server. Coba lagi.');
+      if (r.status === 401) return err('Password salah.');
+      if (r.user){
+        x = r.user; db.users.push(x);
+        (r.apps || []).forEach(a => { if (!db.apps.some(b => b.id === a.id)) db.apps.push(a); });
+        try { localStorage.setItem('plapi.kunci.' + x.id, key); } catch {}
+        save();
+      }
+    }
     if (!x) return err('Akun belum terdaftar. Silakan daftar dulu.');
     if (x.passHash !== await hash(f.pass || '')) return err('Password salah.');
     sid = x.id; store.set('plapi.session', sid); tab = 'dash'; render(); cekJobBaru();
@@ -1038,8 +1051,17 @@ async function syncExtendedApplication(x,a){
 }
 
 /* ================= JOB BARU & PWA ================= */
+const authApi = async (path, body) => { try { const r = await fetch(apiBase() + path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); return {status:r.status, ...await r.json()}; } catch { return {status:0}; } };
+async function syncAuth(u){
+  const {mSync, aSync, passHash, ...user} = u, snap = JSON.stringify(user) + passHash;
+  if (!passHash || aSync === snap) return 200;
+  const r = await authApi('/auth/save', {email:u.email, passHash, user});
+  if (r.status === 200){ u.aSync = snap; save(); }
+  return r.status;
+}
 async function syncMember(){
   const u = me(); if (!u || Source.isDemo()) return;
+  await syncAuth(u);
   const payload = JSON.stringify({id:u.id, tipe:u.tipe, nama:u.nama, wa:u.wa, email:u.email, createdAt:parseInt(String(u.id).slice(0,-5), 36) || Date.now(), profil:u.profil || {}, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, wallet:u.wallet||{saldo:0,transaksi:[]}});
   if (u.mSync === payload) return;
   try {
