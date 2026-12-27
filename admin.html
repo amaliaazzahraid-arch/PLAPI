@@ -53,6 +53,13 @@ label{display:block;font-size:12px;font-weight:700;color:#697188;margin:11px 0 6
 body.guest .sidebar,body.guest .top-actions,body.guest .hamburger{display:none}
 body.guest .main{margin-left:0}
 @media(max-width:760px){.dash-grid{grid-template-columns:1fr}.top-actions .btn{display:none}input,select,textarea{font-size:16px}}
+/* daftar job ringkas */
+.jobtool{display:flex;gap:10px;padding:12px}.jobtool select{max-width:160px}
+.jobgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.jobgrid .card{margin:0;padding:13px}.jobgrid h2{font-size:13.5px}
+.jobgrid .acts{margin-top:9px;gap:5px}.jobgrid .btn.sm{padding:6px 9px;font-size:11px}
+.pager{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:16px}
+@media(max-width:760px){.jobgrid{grid-template-columns:1fr}}
 </style>
 <script src="config.js"></script>
 </head>
@@ -64,6 +71,7 @@ body.guest .main{margin-left:0}
   <nav class="nav">
     <button class="on" data-tab="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
     <button class="" data-tab="job"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3"/></svg>Manajemen Job</button>
+    <button data-tab="buat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Buat Job</button>
     <button class="" data-tab="pelamar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 14l2 2 4-4"/></svg>Lamaran Job <span class="n" id="cnt"></span></button>
     <button class="" data-tab="anggota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M18 15c2.5.5 4 2.5 4 6"/></svg>Data Anggota <span class="n" id="mcnt"></span></button>
     <button class="" data-tab="bayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Saldo &amp; Pembayaran <span class="n" id="pcnt"></span></button>
@@ -97,7 +105,7 @@ body.guest .main{margin-left:0}
         <div class="card"><h2>Aktivitas Terbaru</h2><div class="action-list" id="recentActivity"></div></div>
       </div>
     </div>
-    <div id="tab-job" hidden>
+    <div id="tab-buat" hidden>
       <div class="card">
         <h2 id="ftitle">Tambah Job Baru</h2><div id="ferr"></div>
         <label>Judul job</label><input id="judul" maxlength="200">
@@ -119,10 +127,15 @@ body.guest .main{margin-left:0}
         <label>Deskripsi</label><textarea id="desk"></textarea>
         <label>Ketentuan (satu baris satu poin)</label><textarea id="ket"></textarea>
         <label class="chk"><input type="checkbox" id="barter"> Barter produk</label>
+        <label class="chk"><input type="checkbox" id="wajibss"> Wajib upload screenshot di report</label>
         <label class="chk"><input type="checkbox" id="aktif" checked> Aktif (tampil di aplikasi)</label>
         <div class="acts"><button class="btn p" id="save">Simpan Job</button><button class="btn" id="cancel" hidden>Batal edit</button></div>
       </div>
-      <div id="joblist"></div>
+    </div>
+    <div id="tab-job" hidden>
+      <div class="card jobtool"><input id="jq" type="search" placeholder="Cari judul atau brand…"><select id="jstat"><option value="">Semua status</option><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
+      <div id="joblist" class="jobgrid"></div>
+      <div class="pager" id="jpager"></div>
     </div>
     <div id="tab-pelamar" hidden>
       <div class="card"><label style="margin:0 0 4px">Filter status</label>
@@ -143,8 +156,9 @@ body.guest .main{margin-left:0}
 </div>
 </main>
 </div>
+<div class="modal-backdrop" id="feeBox"><div class="modal" style="max-width:460px"><div class="modal-head"><h3>Terima Fee</h3></div><div class="modal-body" id="feeBody"></div><div class="modal-foot"><button class="btn" id="feeClose">Tutup</button><button class="btn ok" id="feeAcc">ACC · Sudah Ditransfer</button></div></div></div>
 <script>
-const JUDUL = {dash:'Dashboard Overview', job:'Manajemen Job', pelamar:'Lamaran Job', anggota:'Data Anggota', bayar:'Saldo & Pembayaran'};
+const JUDUL = {dash:'Dashboard Overview', job:'Manajemen Job', buat:'Buat Job', pelamar:'Lamaran Job', anggota:'Data Anggota', bayar:'Saldo & Pembayaran'};
 const API = (window.PLAPI_API || '').replace(/\/$/, '');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -176,7 +190,7 @@ $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click
 $('#logout').onclick = logout;
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  ['dash', 'job', 'pelamar', 'anggota', 'bayar'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
+  ['dash', 'job', 'buat', 'pelamar', 'anggota', 'bayar'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
   $('#topTitle').textContent = JUDUL[b.dataset.tab]; closeMenu(); scrollTo(0, 0);
 });
 async function loadAll(){
@@ -191,11 +205,11 @@ async function loadAll(){
 const F = ['judul','brand','untuk','platform','kategori','deadline','fee','kuota','minf','mingmv','desk','ket'];
 function resetForm(){
   editing = null; F.forEach(k => $('#' + k).value = ''); $('#untuk').value = 'semua'; $('#platform').value = 'TikTok';
-  $('#barter').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
+  $('#barter').checked = false; $('#wajibss').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
 }
-$('#cancel').onclick = resetForm;
+$('#cancel').onclick = () => { resetForm(); goTab('job'); };
 const body = () => ({judul:$('#judul').value, brand:$('#brand').value, untuk:$('#untuk').value, platform:$('#platform').value, kategori:$('#kategori').value,
-  deadline:$('#deadline').value, fee:$('#fee').value, kuota:$('#kuota').value, minFollowers:$('#minf').value, minGmv:$('#mingmv').value, deskripsi:$('#desk').value, ketentuan:$('#ket').value, barter:$('#barter').checked, aktif:$('#aktif').checked});
+  deadline:$('#deadline').value, fee:$('#fee').value, kuota:$('#kuota').value, minFollowers:$('#minf').value, minGmv:$('#mingmv').value, deskripsi:$('#desk').value, ketentuan:$('#ket').value, barter:$('#barter').checked, wajibSs:$('#wajibss').checked, aktif:$('#aktif').checked});
 const saveJob = (id, b) => api(id ? '/admin/jobs/' + id : '/admin/jobs', {method:id ? 'PUT' : 'POST', body:JSON.stringify(b)});
 $('#save').onclick = async () => {
   $('#ferr').innerHTML = '';
@@ -203,7 +217,7 @@ $('#save').onclick = async () => {
   $('#save').disabled = true;
   try {
     const sent = body(), id = editing;
-    await saveJob(id, sent); resetForm(); await loadAll();
+    await saveJob(id, sent); resetForm(); await loadAll(); goTab('job');
     const j = jobs.find(x => id ? x.id === id : x.judul === sent.judul && x.brand === sent.brand && x.platform === sent.platform && Number(x.minGmv || 0) === Number(sent.minGmv || 0));
     if (j && j.platform === sent.platform && Number(j.minGmv || 0) === Number(sent.minGmv || 0)) toast(id ? 'Job diperbarui' : 'Job ditambahkan');
     else alert('Job tersimpan, tetapi server (Worker) tidak menyimpan platform atau minimal GMV dengan benar. Cek daftar job.');
@@ -211,8 +225,16 @@ $('#save').onclick = async () => {
   catch (e) { $('#ferr').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
   $('#save').disabled = false;
 };
+let jpage = 1;
+const PER = 8;
+$('#jq').oninput = $('#jstat').onchange = () => { jpage = 1; renderJobs(); };
+$('#jpager').onclick = e => { const n = +e.target.dataset.page; if (n){ jpage = n; renderJobs(); scrollTo(0, 0); } };
 function renderJobs(){
-  $('#joblist').innerHTML = jobs.length ? jobs.map(j => `<div class="card">
+  const q = $('#jq').value.trim().toLowerCase(), s = $('#jstat').value;
+  const L = jobs.filter(j => (j.judul + ' ' + j.brand).toLowerCase().includes(q) && (!s || !!j.aktif === (s === '1')));
+  const pages = Math.max(1, Math.ceil(L.length / PER)); jpage = Math.min(jpage, pages);
+  $('#jpager').innerHTML = pages > 1 ? `<button class="btn sm" data-page="${jpage - 1}" ${jpage === 1 ? 'disabled' : ''}>‹ Sebelumnya</button><span class="small muted">${jpage} / ${pages}</span><button class="btn sm" data-page="${jpage + 1}" ${jpage === pages ? 'disabled' : ''}>Berikutnya ›</button>` : '';
+  $('#joblist').innerHTML = L.length ? L.slice((jpage - 1) * PER, jpage * PER).map(j => `<div class="card">
     <span class="chip ${j.aktif ? 'ok' : 'bad'}">${j.aktif ? 'Aktif' : 'Nonaktif'}</span><span class="chip">${esc(j.untuk)}</span><span class="chip">${esc(j.platform)}</span>
     <h2 style="margin-top:6px">${esc(j.judul)}</h2>
     <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers${j.minGmv > 0 ? ' · min GMV ' + rp(j.minGmv) : ''} · deadline ${esc(j.deadline)}</div>
@@ -220,7 +242,7 @@ function renderJobs(){
     <div class="acts"><button class="btn sm p" data-see="${esc(j.id)}">Lihat pelamar</button> <button class="btn sm p" data-see="${esc(j.id)}" data-done="1">Job selesai (${apps.filter(a => a.jobId === j.id && isDone(a)).length})</button> <button class="btn sm" data-edit="${esc(j.id)}">Edit</button>
     <button class="btn sm" data-toggle="${esc(j.id)}">${j.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
     <button class="btn sm bad" data-del="${esc(j.id)}">Hapus</button></div></div>`).join('')
-    : '<div class="card muted">Belum ada job. Tambahkan lewat form di atas.</div>';
+    : '<div class="card muted">' + (jobs.length ? 'Tidak ada job yang cocok.' : 'Belum ada job. Tambahkan lewat menu Buat Job.') + '</div>';
 }
 $('#joblist').addEventListener('click', async e => {
   const t = e.target, id = t.dataset.edit || t.dataset.toggle || t.dataset.del; if (!id) return;
@@ -229,8 +251,8 @@ $('#joblist').addEventListener('click', async e => {
     if (t.dataset.edit){
       editing = id; $('#judul').value = j.judul; $('#brand').value = j.brand; $('#untuk').value = j.untuk; $('#platform').value = j.platform;
       $('#kategori').value = j.kategori; $('#deadline').value = j.deadline || ''; $('#fee').value = j.fee; $('#kuota').value = j.kuota; $('#minf').value = j.minFollowers; $('#mingmv').value = j.minGmv || '';
-      $('#desk').value = j.deskripsi; $('#ket').value = (j.ketentuan || []).join('\n'); $('#barter').checked = !!j.barter; $('#aktif').checked = !!j.aktif;
-      $('#ftitle').textContent = 'Edit Job'; $('#cancel').hidden = false; scrollTo({top:0, behavior:'smooth'});
+      $('#desk').value = j.deskripsi; $('#ket').value = (j.ketentuan || []).join('\n'); $('#barter').checked = !!j.barter; $('#wajibss').checked = !!j.wajibSs; $('#aktif').checked = !!j.aktif;
+      $('#ftitle').textContent = 'Edit Job'; $('#cancel').hidden = false; goTab('buat');
     } else if (t.dataset.toggle){
       await saveJob(id, {...j, aktif:!j.aktif}); toast('Status job diubah'); loadAll();
     } else {
@@ -250,7 +272,7 @@ $('#filter').onchange = renderApps;
 let openMat = null;
 const MAT = [['link','Link materi / Google Drive'],['teks','Caption / teks video / komen'],['produk','Link produk'],['keterangan','Keterangan tambahan']];
 const matBlock = (m, i) => `<div data-matblock><p><b>Materi ${i+1}</b></p>${MAT.map(([k, label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}</div>`;
-const repView = a => Object.entries(a.reports || {}).map(([i, r]) => `<p><b>Report ${+i+1}</b>: ${esc(r.username)} ${/^https?:/i.test(r.postLink) ? `<a href="${esc(r.postLink)}" target="_blank" rel="noopener">Lihat posting</a>` : ''}${r.proof ? `<br><img src="${esc(r.proof)}" style="max-width:100%;max-height:260px">` : ''}<br>${r.status === 'setuju' ? '<b>Disetujui</b>' : r.status === 'revisi' ? `Menunggu revisi: ${esc(r.note)}` : `<button class="btn sm p" data-rev="setuju" data-app="${esc(a.id)}" data-idx="${i}">Setujui</button> <button class="btn sm" data-rev="revisi" data-app="${esc(a.id)}" data-idx="${i}">Revisi</button>`}</p>`).join('');
+const repView = a => Object.entries(a.reports || {}).map(([i, r]) => `<p><b>Report ${+i+1}</b>: ${esc(r.username)} ${/^https?:/i.test(r.postLink) ? `<a href="${esc(r.postLink)}" target="_blank" rel="noopener">Lihat posting</a>` : ''}${r.proof ? `<br><img src="${esc(r.proof)}" style="max-width:100%;max-height:260px">` : ''}<br>${r.status === 'setuju' ? '<b>Diterima ✓</b>' : r.status === 'revisi' ? '' : `<button class="btn sm p" data-rev="setuju" data-app="${esc(a.id)}" data-idx="${i}">Terima</button> <button class="btn sm" data-rev="revisi" data-app="${esc(a.id)}" data-idx="${i}">Revisi</button>`}</p>`).join('');
 function matForm(a){
   const L = Array.isArray(a.materials) && a.materials.length ? a.materials : [{}];
   return `<div class="card" style="margin-top:10px">${repView(a)}<b>Materi untuk pelamar</b><div data-matlist>${L.map(matBlock).join('')}</div>
@@ -272,7 +294,7 @@ function renderApps(){
     ${proofHtml(a.id)}
     <div class="acts"><button class="btn sm ok" data-st="diterima" data-id="${esc(a.id)}">Terima</button>
     <button class="btn sm bad" data-st="ditolak" data-id="${esc(a.id)}">Tolak</button>
-    <button class="btn sm" data-st="dikirim" data-id="${esc(a.id)}">Reset</button>${a.status === 'diterima' ? `<button class="btn sm" data-mopen="${esc(a.id)}">📂 Materi${a.materials?.length ? ' ✓' : ''}</button>` : ''}${earned.some(x => x.appId === a.id) ? '<span class="chip ok">Saldo sudah masuk</span>' : `<button class="btn sm p" data-earn="${esc(a.id)}">💰 Selesai, masuk saldo</button>`}</div>${openMat === a.id && a.status === 'diterima' ? matForm(a) : ''}</div>`;
+    <button class="btn sm" data-st="dikirim" data-id="${esc(a.id)}">Reset</button>${a.status === 'diterima' ? `<button class="btn sm" data-mopen="${esc(a.id)}">📂 Materi${a.materials?.length ? ' ✓' : ''}</button>` : ''}${earned.some(x => x.appId === a.id) ? (payouts.some(p => p.id === 'fee-' + a.id) ? '<span class="chip ok">Fee sudah ditransfer ✓</span>' : `<button class="btn sm ok" data-fee="${esc(a.id)}">💸 Terima Fee</button>`) : `<button class="btn sm p" data-earn="${esc(a.id)}">💰 Selesai, masuk saldo</button>`}</div>${openMat === a.id && a.status === 'diterima' ? matForm(a) : ''}</div>`;
   }).join('') : '<div class="card muted">Belum ada pelamar.</div>';
 }
 $('#applist').addEventListener('click', async e => {
@@ -287,6 +309,7 @@ $('#applist').addEventListener('click', async e => {
     try { await api('/admin/earnings', {method:'POST', body:JSON.stringify({appId:a.id})}); toast('Saldo ditambahkan'); loadAll(); } catch (err) { toast(err.message); }
     return;
   }
+  if (t.dataset.fee){ openFee(t.dataset.fee); return; }
   if (t.dataset.mopen){ openMat = openMat === t.dataset.mopen ? null : t.dataset.mopen; renderApps(); return; }
   if (t.dataset.madd){
     const list = t.parentElement.querySelector('[data-matlist]');
@@ -318,13 +341,37 @@ $('#applist').addEventListener('click', async e => {
   catch (err) { toast(err.message); }
 });
 
+/* ---------- TERIMA FEE ---------- */
+const closeFee = () => $('#feeBox').classList.remove('show');
+async function openFee(id){
+  try {
+    const d = await api('/admin/fee/' + id), ap = apps.find(x => x.id === id) || {}, c = ap.data || {}, wa = String(c.wa || '').replace(/\D/g, '');
+    const bisa = !d.paid && d.rekening.length && d.saldo >= d.amount;
+    $('#feeBody').innerHTML = `<div class="kv"><b>Anggota</b><span>${esc(c.nama)}</span><b>Job</b><span>${esc(d.judul)}</span><b>Jumlah transfer</b><span><strong style="font-size:20px">${rp(d.amount)}</strong></span></div>`
+      + (d.paid ? '<p class="chip ok">Fee ini sudah dibayar</p>'
+      : !d.rekening.length ? `<div class="err">Anggota belum mengisi rekening / DANA.</div>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">Hubungi lewat WhatsApp</a>` : ''}`
+      : d.saldo < d.amount ? '<div class="err">Fee ini sudah masuk permintaan pencairan. Bayar lewat menu Saldo &amp; Pembayaran.</div>'
+      : '<label for="feeRek">Transfer ke</label><select id="feeRek">' + d.rekening.map((r, i) => `<option value="${i}">${esc(r.bank)} · ${esc(r.nomor)} a.n. ${esc(r.nama)}</option>`).join('') + '</select>');
+    $('#feeAcc').hidden = !bisa;
+    $('#feeAcc').onclick = async () => {
+      if (!confirm('Sudah transfer ' + rp(d.amount) + '? Tandai dibayar.')) return;
+      $('#feeAcc').disabled = true;
+      try { await api('/admin/fee/' + id, {method:'POST', body:JSON.stringify({rekening:+$('#feeRek').value})}); closeFee(); toast('Fee ditandai sudah ditransfer'); await loadAll(); }
+      catch (err) { toast(err.message); }
+      $('#feeAcc').disabled = false;
+    };
+    $('#feeBox').classList.add('show');
+  } catch (err) { toast(err.message === 'Tidak ditemukan' ? 'Upload worker.js terbaru dulu' : err.message); }
+}
+$('#feeClose').onclick = closeFee;
+
 /* ---------- PEMBAYARAN ---------- */
 function renderPayouts(){
   const n = payouts.filter(p => p.status === 'diminta').length;
   $('#pcnt').textContent = n ? '(' + n + ')' : '';
   $('#paylist').innerHTML = payouts.length ? payouts.map(p => `<div class="card"><span class="chip ${p.status === 'dibayar' ? 'ok' : 'wait'}">${p.status === 'dibayar' ? 'Sudah dibayar' : 'Menunggu dibayar'}</span>
     <h2 style="margin-top:6px">${rp(p.amount)} · ${esc(p.nama || 'Tanpa nama')}</h2>
-    <div class="kv"><b>Tujuan</b><span>${esc(p.method)}</span><b>Nomor</b><span>${esc(p.account)}</span><b>Atas nama</b><span>${esc(p.holder)}</span><b>WA</b><span>${esc(p.wa || '-')}</span><b>Diminta</b><span>${tgl(p.at)}</span></div>
+    ${p.judul ? `<div class="small muted">${esc(p.judul)}</div>` : ''}<div class="kv"><b>Tujuan</b><span>${esc(p.method)}</span><b>Nomor</b><span>${esc(p.account)}</span><b>Atas nama</b><span>${esc(p.holder)}</span><b>WA</b><span>${esc(p.wa || '-')}</span><b>Diminta</b><span>${tgl(p.at)}</span></div>
     ${p.status === 'diminta' ? `<div class="acts"><button class="btn sm ok" data-pay="${esc(p.id)}">Sudah Bayar</button></div>` : ''}</div>`).join('') : '<div class="card muted">Belum ada permintaan pencairan.</div>';
 }
 $('#paylist').addEventListener('click', async e => {
@@ -420,8 +467,7 @@ $('#paylist').insertAdjacentHTML('beforebegin', '<div class="card"><button class
 $('#csvpay').onclick = () => unduh('pembayaran-plapi.csv', [['Nama','WhatsApp','Jumlah','Metode','Rekening','Atas nama','Status']].concat(payouts.map(p => [p.nama, p.wa, p.amount, p.method, p.account, p.holder, p.status])));
 $('#applist').addEventListener('click', async e => {
   const t = e.target.closest('[data-rev]'); if (!t) return;
-  const status = t.dataset.rev, note = status === 'revisi' ? (prompt('Keterangan revisi:') || '').trim() : '';
-  if (status === 'revisi' && !note) return;
+  const status = t.dataset.rev, note = status === 'revisi' ? 'Silakan upload ulang hasil pengerjaan.' : '';
   t.disabled = true;
   try {
     const d = await api('/admin/review', {method:'POST', body:JSON.stringify({appId:t.dataset.app, idx:+t.dataset.idx, status, note})});
@@ -435,7 +481,7 @@ $('#overlay').onclick = closeMenu;
 $('#bell').addEventListener('click', closeMenu);
 $('#logout').addEventListener('click', closeMenu);
 $('#refreshBtn').onclick = async () => { await loadAll(); if (token) toast('Data dimuat ulang'); };
-$('#quickAdd').onclick = () => { resetForm(); goTab('job'); $('#judul').focus(); };
+$('#quickAdd').onclick = () => { resetForm(); goTab('buat'); $('#judul').focus(); };
 $('#todayDate').textContent = new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
 function renderDash(){
   const pending = apps.filter(a => a.status === 'dikirim').length;
