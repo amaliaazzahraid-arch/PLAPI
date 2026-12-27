@@ -764,7 +764,7 @@ function tabSaya(u){
       const platform = platformKey(a);
       const isTaskEngagement = isEngagementJob(a);
       const reports = a.reports || {};
-      const repForm = i => reports[i] ? `<div class="note">Report ${i+1}: <b>sudah dikirim</b></div>` : `<form data-form="report" data-id="${esc(a.id)}" class="card flat" style="margin:10px 0"><h3 style="font-size:17px">REPORT ${i+1}</h3><input type="hidden" name="mi" value="${i}">
+      const repForm = i => reports[i] && reports[i].status !== 'revisi' ? `<div class="note">Report ${i+1}: <b>${reports[i].status === 'setuju' ? 'DISETUJUI' : 'Menunggu pemeriksaan'}</b></div>` : (reports[i] ? `<div class="note"><b>Materi ${i+1} perlu revisi:</b> ${esc(reports[i].note || '')}</div>` : '') + `<form data-form="report" data-id="${esc(a.id)}" class="card flat" style="margin:10px 0"><h3 style="font-size:17px">REPORT ${i+1}</h3><input type="hidden" name="mi" value="${i}">
         <div class="field"><label>Username ${esc(s.platform || 'TikTok')}</label><input name="username" required placeholder="@username"></div>
         ${isTaskEngagement ? '<div class="field"><label>Bukti pengerjaan (screenshot)</label><input name="proof" type="file" accept="image/*" required></div>' : '<div class="field"><label>Link posting</label><input name="postLink" type="url" placeholder="https://..." required></div>'}
         <button class="btn primary block">Kirim Report ${i+1}</button></form>`;
