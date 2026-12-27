@@ -4,42 +4,83 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#8054d8">
+<meta name="theme-color" content="#725BEA">
 <title>Admin PLAPI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--p:#8054d8;--ink:#29223a;--bg:#fcfaff;--line:#e3dbf3;--muted:#716b80;--ok:#1f9d6b;--bad:#d6382f;--soft:#f1edff}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;padding-bottom:40px}
+:root{--purple:#725BEA;--purple2:#6048d8;--blue:#438BEA;--bg:#F7F8FC;--ink:#20243A;--muted:#8990a8;--line:#eceef5;--white:#fff;--green:#20a879;--yellow:#e5a329;--red:#e15b69;--shadow:0 8px 28px rgba(35,39,75,.06);--radius:18px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',sans-serif;font-size:14px}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}a{color:inherit;text-decoration:none}
+.app{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:252px;background:#fff;border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;z-index:30;transition:transform .25s}.brand{display:flex;align-items:center;gap:11px;padding:0 12px 27px}.brand-mark{width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,var(--purple),#9a8aff);display:grid;place-items:center;color:#fff;font-weight:800;font-size:19px;box-shadow:0 7px 16px #725bea40}.brand-name{font:800 20px 'Plus Jakarta Sans';letter-spacing:-.8px}.brand-name span{color:var(--purple)}.nav-label{padding:15px 13px 8px;color:#a2a7b8;font-size:10px;font-weight:800;letter-spacing:1.2px}.nav{display:grid;gap:4px}.nav button{width:100%;display:flex;align-items:center;gap:12px;padding:11px 13px;background:transparent;color:#747b91;border-radius:12px;text-align:left;font-weight:600;transition:.18s}.nav button:hover{background:#f7f5ff;color:var(--purple)}.nav button.on{background:#f0edff;color:var(--purple);font-weight:800}.nav i{width:18px;height:18px}.nav .count{margin-left:auto;background:#fff0d7;color:#bd8013;padding:3px 7px;border-radius:20px;font-size:10px}.sidebar-bottom{margin-top:auto}.help-card{background:linear-gradient(135deg,#f0edff,#eff6ff);padding:15px;border-radius:15px;margin:10px 4px 16px}.help-card b{display:block;margin-bottom:5px}.help-card p{margin:0;color:#7d849b;font-size:11px;line-height:1.5}.user-mini{display:flex;align-items:center;gap:10px;padding:13px 9px 0;border-top:1px solid var(--line)}.avatar{width:36px;height:36px;border-radius:12px;background:#eeeaff;color:var(--purple);display:grid;place-items:center;font-weight:800}.user-mini b{display:block;font-size:12px}.user-mini small{color:var(--muted);font-size:11px}.main{margin-left:252px;min-height:100vh}.topbar{height:76px;background:#ffffffd9;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 34px;position:sticky;top:0;z-index:20}.top-left{display:flex;align-items:center;gap:14px}.eyebrow{font-size:11px;color:var(--muted);margin-bottom:3px}.page-title{font:800 19px 'Plus Jakarta Sans';letter-spacing:-.5px}.top-actions{display:flex;align-items:center;gap:12px}.icon-btn{width:39px;height:39px;border:1px solid var(--line);background:#fff;border-radius:12px;color:#687087;display:grid;place-items:center;position:relative}.icon-btn .dot{position:absolute;width:7px;height:7px;background:#f26c78;border:2px solid #fff;border-radius:50%;right:8px;top:7px}.btn{padding:10px 15px;border-radius:11px;font-weight:700;display:inline-flex;align-items:center;gap:8px;justify-content:center;transition:.18s}.btn-primary{background:var(--purple);color:#fff;box-shadow:0 5px 13px #725bea30}.btn-primary:hover{background:var(--purple2);transform:translateY(-1px)}.btn-light{background:#f2f3f8;color:#656d83}.btn-outline{background:#fff;border:1px solid var(--line);color:#596178}.btn-danger{background:#fff0f1;color:var(--red)}.btn-sm{padding:8px 11px;font-size:12px}.content{padding:28px 34px 45px;max-width:1600px;margin:auto}.welcome{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:23px}.welcome h1{font:800 24px 'Plus Jakarta Sans';letter-spacing:-.8px;margin:0 0 7px}.welcome p{margin:0;color:var(--muted)}.date-chip{padding:10px 13px;background:#fff;border:1px solid var(--line);border-radius:11px;color:#737b91;font-size:12px;display:flex;gap:8px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:18px}.stat-card,.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}.stat-card{padding:18px;min-height:126px}.stat-top{display:flex;justify-content:space-between;align-items:center;color:#7d8499;font-weight:600;font-size:12px}.stat-icon{width:36px;height:36px;border-radius:12px;display:grid;place-items:center}.stat-value{font:800 25px 'Plus Jakarta Sans';margin:13px 0 4px;letter-spacing:-.7px}.stat-foot{font-size:11px;color:#9aa0b1}.tone-purple{background:#f0edff;color:var(--purple)}.tone-blue{background:#edf5ff;color:var(--blue)}.tone-green{background:#eaf8f2;color:var(--green)}.tone-yellow{background:#fff6e6;color:#d69a27}.tone-red{background:#fff0f1;color:var(--red)}
+.grid-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr);gap:17px;margin-bottom:17px}.panel{padding:20px}.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}.panel-head h3{margin:0;font:800 14px 'Plus Jakarta Sans'}.panel-head p{margin:5px 0 0;color:var(--muted);font-size:11px}.text-link{color:var(--purple);font-weight:700;font-size:12px;background:none}.chart-wrap{height:220px;position:relative}.chart-wrap canvas{width:100%;height:100%}.legend{display:flex;gap:17px;color:#8b91a4;font-size:11px}.legend span{display:flex;align-items:center;gap:6px}.legend i{width:7px;height:7px;border-radius:50%;background:var(--purple)}.legend span:nth-child(2) i{background:var(--blue)}.activity{display:grid;gap:16px}.activity-item{display:flex;gap:11px;align-items:flex-start}.activity-icon{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;flex:none}.activity-item b{font-size:12px;display:block;margin:1px 0 4px}.activity-item p{font-size:11px;color:var(--muted);margin:0;line-height:1.4}.activity-item time{font-size:10px;color:#a5aabc;display:block;margin-top:4px}.action-list{display:grid;gap:9px}.action-row{display:flex;align-items:center;gap:10px;padding:11px;background:#fafbfe;border:1px solid #f0f1f6;border-radius:12px}.action-row .action-text{flex:1;min-width:0}.action-row b{display:block;font-size:12px}.action-row small{color:var(--muted);font-size:10px}.action-number{width:29px;height:29px;border-radius:9px;background:#fff0e5;color:#d18a32;display:grid;place-items:center;font-weight:800;font-size:11px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:15px}.search{position:relative;flex:1;min-width:190px}.search i{position:absolute;left:12px;top:11px;color:#9aa0b1;width:16px}.search input{padding-left:37px;width:100%}input,select,textarea{border:1px solid #e8eaf1;border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);outline:none;width:100%;transition:.15s}input:focus,select:focus,textarea:focus{border-color:#aa9cf6;box-shadow:0 0 0 3px #725bea12}textarea{resize:vertical;min-height:90px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;padding:12px 13px;color:#9aa0b1;font-size:10px;letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid var(--line)}td{padding:14px 13px;border-bottom:1px solid #f1f2f6;font-size:12px;color:#626a80}td strong{color:var(--ink)}tbody tr:last-child td{border-bottom:0}.person{display:flex;align-items:center;gap:9px}.person .avatar{width:31px;height:31px;font-size:10px}.person strong{display:block}.person small{color:#a1a6b5;font-size:10px}.badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:700;background:#f0f1f6;color:#788096}.badge:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}.badge.green{background:#e9f8f1;color:#1b9a6d}.badge.yellow{background:#fff5df;color:#c58b1f}.badge.red{background:#fff0f1;color:#d95a69}.badge.blue{background:#edf4ff;color:#4384d9}.badge.purple{background:#f0edff;color:var(--purple)}.empty{padding:42px 15px;text-align:center;color:#a0a6b5}.empty i{width:28px;height:28px;margin-bottom:8px}.empty b{display:block;color:#626a80;margin-bottom:4px}.section{display:none}.section.active{display:block}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.field label{display:block;font-size:11px;font-weight:700;color:#697188;margin-bottom:7px}.field.full{grid-column:1/-1}.field .hint{font-size:10px;color:#a0a6b5;margin-top:5px}.form-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.notice{padding:13px 15px;border-radius:12px;background:#f2efff;color:#6b59c9;font-size:12px;line-height:1.5;margin-bottom:16px}.modal-backdrop{position:fixed;inset:0;background:#17182d70;display:none;align-items:center;justify-content:center;padding:18px;z-index:80}.modal-backdrop.show{display:flex}.modal{background:#fff;border-radius:20px;width:min(680px,100%);max-height:90vh;overflow:auto;box-shadow:0 25px 80px #17182d35}.modal-head{display:flex;justify-content:space-between;align-items:center;padding:20px 22px;border-bottom:1px solid var(--line)}.modal-head h3{font:800 16px 'Plus Jakarta Sans';margin:0}.modal-body{padding:22px}.modal-foot{padding:15px 22px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:9px}.toast-wrap{position:fixed;right:22px;top:88px;z-index:100;display:grid;gap:9px}.toast{background:#20243a;color:#fff;padding:12px 15px;border-radius:12px;box-shadow:var(--shadow);font-size:12px;max-width:340px;animation:slide .2s ease}.toast.error{background:#b94050}.toast.success{background:#16845e}@keyframes slide{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}.mobile-menu{display:none}.overlay{display:none}.muted{color:var(--muted)}.right{margin-left:auto}.hidden{display:none!important}.inline-actions{display:flex;gap:6px}.mini-btn{padding:7px 9px;border-radius:8px;background:#f3f4f8;color:#667087;font-size:11px;font-weight:700}.mini-btn:hover{background:#efedff;color:var(--purple)}.profile-banner{background:linear-gradient(110deg,#725bea,#438bea);color:#fff;border-radius:18px;padding:23px;margin-bottom:17px;display:flex;justify-content:space-between;align-items:center}.profile-banner h2{font:800 20px 'Plus Jakarta Sans';margin:0 0 6px}.profile-banner p{margin:0;opacity:.8;font-size:12px}.profile-banner .btn{background:#fff;color:var(--purple)}.progress{height:7px;background:#eeeef5;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--blue));border-radius:20px}.material-card{border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px}.material-card h4{margin:0 0 12px;font:800 13px 'Plus Jakarta Sans'}.material-card .field{margin-bottom:11px}.hamburger{display:none}
+@media(max-width:1100px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-main{grid-template-columns:1fr}.content{padding:24px}}
+@media(max-width:760px){.sidebar{transform:translateX(-100%);width:270px}.sidebar.open{transform:translateX(0)}.overlay.show{display:block;position:fixed;inset:0;background:#17182d66;z-index:25}.main{margin-left:0}.topbar{padding:0 17px;height:66px}.hamburger{display:grid}.content{padding:21px 15px 35px}.welcome{align-items:flex-start;gap:12px;flex-direction:column}.welcome h1{font-size:21px}.date-chip{display:none}.stats{gap:10px}.stat-card{padding:14px;min-height:112px}.stat-value{font-size:21px}.panel{padding:15px}.grid-main{gap:12px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.top-actions .btn{display:none}.page-title{font-size:16px}.toolbar .btn{flex:1}.profile-banner{align-items:flex-start;gap:15px;flex-direction:column}}
+@media(max-width:390px){.stats{grid-template-columns:1fr 1fr}.stat-card{padding:11px}.stat-top{font-size:10px}.stat-icon{width:30px;height:30px}.stat-value{font-size:19px}}
+
+/* penyesuaian untuk komponen admin lama */
 [hidden]{display:none!important}
-button,input,select,textarea{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
-header h1{font-size:18px}
-main{max-width:760px;margin:0 auto;padding:14px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-.btn{border:1px solid var(--ink);background:#fff;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer}
-.btn.p{background:var(--p);border-color:var(--p);color:#fff}.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
-.btn.sm{padding:6px 11px;font-size:13.5px}.btn:disabled{opacity:.5}
-.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs .btn{flex:1;padding:9px 6px;font-size:14px}.tabs .btn.on{background:var(--ink);color:#fff}
-label{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}
-input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
-textarea{min-height:76px;resize:vertical}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.chk{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:700}.chk input{width:auto}
-.muted{color:var(--muted)}.small{font-size:12.5px}
-.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);margin-right:4px}
-.chip.ok{background:#dff5ea;color:var(--ok)}.chip.bad{background:#fde4e2;color:var(--bad)}.chip.wait{background:#fff3d6;color:#9a6a00}
-.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.err{background:#fde4e2;color:var(--bad);padding:10px;border-radius:10px;margin-bottom:10px;font-weight:700}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;z-index:20;max-width:90%}
-h2{font-size:17px;margin-bottom:4px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13.5px;margin-top:8px}.kv b{color:var(--muted);font-weight:600}
-a{color:var(--p);word-break:break-all}
+:root{--p:var(--purple);--ok:var(--green);--bad:var(--red);--soft:#f0edff}
+svg{width:18px;height:18px;flex:none}
+.content{max-width:1100px}
+h2{font:800 15px 'Plus Jakarta Sans';margin:0 0 6px}
+p{margin:6px 0}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+.btn{background:#fff;border:1px solid var(--line);color:#596178}
+.btn.p{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn.ok{background:var(--green);border-color:var(--green);color:#fff}
+.btn.bad{background:#fff0f1;border-color:#fff0f1;color:var(--red)}
+.btn:disabled{opacity:.5}
+label{display:block;font-size:12px;font-weight:700;color:#697188;margin:11px 0 6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chk{display:flex;align-items:center;gap:8px}.chk input{width:auto}
+.small{font-size:12.5px}
+.chip{display:inline-block;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:var(--soft);color:var(--purple);margin:0 4px 4px 0}
+.chip.ok{background:#e9f8f1;color:#1b9a6d}.chip.bad{background:#fff0f1;color:#d95a69}.chip.wait{background:#fff5df;color:#b07b14}
+.acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.err{background:#fff0f1;color:var(--red);padding:11px;border-radius:11px;margin:10px 0;font-weight:700}
+.toast{position:fixed;right:auto;left:50%;top:auto;bottom:22px;transform:translateX(-50%);animation:none;z-index:100;max-width:90%}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px;margin-top:9px}.kv b{color:var(--muted);font-weight:600}.kv span{min-width:0;overflow-wrap:anywhere}
+.card a{color:var(--purple);word-break:break-all}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+.stat-card{text-align:left;cursor:pointer;min-height:96px;color:var(--ink)}
+.stat-card span{display:block}.stat-value{margin-bottom:0}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.nav button .count{display:inline}.nav span.n{margin-left:auto;font-size:11px;color:#bd8013;font-weight:800}
+#login{max-width:380px;margin:50px auto}
+body.guest .sidebar,body.guest .top-actions,body.guest .hamburger{display:none}
+body.guest .main{margin-left:0}
+@media(max-width:760px){.dash-grid{grid-template-columns:1fr}.top-actions .btn{display:none}input,select,textarea{font-size:16px}}
 </style>
 <script src="config.js"></script>
 </head>
-<body>
-<header><h1>Admin PLAPI</h1><button class="btn sm" id="bell" style="margin-left:auto;margin-right:8px">🔔 Notif</button><button class="btn sm" id="logout" hidden>Keluar</button></header>
-<main>
+<body class="guest">
+<div class="app">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="brand-mark">P</div><div class="brand-name">PL<span>API</span></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <nav class="nav">
+    <button class="on" data-tab="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Dashboard</button>
+    <button class="" data-tab="job"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V4h6v3"/></svg>Manajemen Job</button>
+    <button class="" data-tab="pelamar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 14l2 2 4-4"/></svg>Lamaran Job <span class="n" id="cnt"></span></button>
+    <button class="" data-tab="anggota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M18 15c2.5.5 4 2.5 4 6"/></svg>Data Anggota <span class="n" id="mcnt"></span></button>
+    <button class="" data-tab="bayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Saldo &amp; Pembayaran <span class="n" id="pcnt"></span></button>
+  </nav>
+  <div class="nav-label">PREFERENSI</div>
+  <nav class="nav">
+    <button id="bell"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4"/></svg>Aktifkan Notifikasi</button>
+    <button id="logout" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9"/></svg>Keluar</button>
+  </nav>
+</aside>
+<div class="overlay" id="overlay"></div>
+<main class="main">
+<header class="topbar">
+  <div class="top-left"><button class="icon-btn hamburger" id="menuToggle" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><div class="eyebrow">PLAPI WORKSPACE</div><div class="page-title" id="topTitle">Dashboard Overview</div></div></div>
+  <div class="top-actions"><button class="icon-btn" id="refreshBtn" title="Muat ulang" aria-label="Muat ulang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button><button class="btn btn-primary" id="quickAdd">+ Buat Job</button></div>
+</header>
+<div class="content">
   <section id="login" class="card" hidden>
     <h2>Login Admin</h2><p class="muted small">Khusus pengelola PLAPI.</p>
     <div id="lerr"></div>
@@ -48,9 +89,15 @@ a{color:var(--p);word-break:break-all}
     <div class="acts"><button class="btn p" id="go">Masuk</button></div>
   </section>
   <section id="app" hidden>
-    <div id="stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px"></div>
-    <div class="tabs"><button class="btn on" data-tab="job">Job</button><button class="btn" data-tab="pelamar">Pelamar <span id="cnt"></span></button><button class="btn" data-tab="anggota">Anggota <span id="mcnt"></span></button><button class="btn" data-tab="bayar">Bayar <span id="pcnt"></span></button></div>
-    <div id="tab-job">
+    <div id="tab-dash">
+      <div class="welcome"><div><h1>Dashboard Overview 👋</h1><p>Pantau campaign dan aktivitas PLAPI.</p></div><div class="date-chip" id="todayDate"></div></div>
+      <div id="stats"></div>
+      <div class="dash-grid">
+        <div class="card"><h2>Perlu Tindakan</h2><div class="action-list" id="actionList"></div></div>
+        <div class="card"><h2>Aktivitas Terbaru</h2><div class="action-list" id="recentActivity"></div></div>
+      </div>
+    </div>
+    <div id="tab-job" hidden>
       <div class="card">
         <h2 id="ftitle">Tambah Job Baru</h2><div id="ferr"></div>
         <label>Judul job</label><input id="judul" maxlength="200">
@@ -93,8 +140,11 @@ a{color:var(--p);word-break:break-all}
       <div id="memlist"></div>
     </div>
   </section>
+</div>
 </main>
+</div>
 <script>
+const JUDUL = {dash:'Dashboard Overview', job:'Manajemen Job', pelamar:'Lamaran Job', anggota:'Data Anggota', bayar:'Saldo & Pembayaran'};
 const API = (window.PLAPI_API || '').replace(/\/$/, '');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -104,7 +154,7 @@ const tgl = t => new Date(t).toLocaleString('id-ID', {day:'numeric', month:'shor
 let token = sessionStorage.getItem('plapi.admin') || '', jobs = [], apps = [], members = [], proofs = [], earned = [], payouts = [], editing = null;
 
 function toast(m){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
-function show(){ $('#login').hidden = !!token; $('#app').hidden = !token; $('#logout').hidden = !token; }
+function show(){ $('#login').hidden = !!token; $('#app').hidden = !token; $('#logout').hidden = !token; document.body.classList.toggle('guest', !token); }
 function logout(){ token = ''; sessionStorage.removeItem('plapi.admin'); show(); }
 async function api(path, opt = {}){
   if (!API) throw new Error('config.js belum diisi URL Worker');
@@ -126,13 +176,14 @@ $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click
 $('#logout').onclick = logout;
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  ['job', 'pelamar', 'anggota', 'bayar'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
+  ['dash', 'job', 'pelamar', 'anggota', 'bayar'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
+  $('#topTitle').textContent = JUDUL[b.dataset.tab]; closeMenu(); scrollTo(0, 0);
 });
 async function loadAll(){
   try {
     [jobs, apps, members, proofs, earned, payouts] = await Promise.all([api('/admin/jobs'), api('/admin/applications'), api('/admin/members'), api('/admin/proofs'), api('/admin/earnings'), api('/admin/payouts')]);
     jobs.forEach(j => j.pelamar = apps.filter(a => a.jobId === j.id).length);
-    renderJobs(); renderApps(); renderMembers(); renderPayouts(); renderStats();
+    renderJobs(); renderApps(); renderMembers(); renderPayouts(); renderStats(); renderDash();
   } catch (e) { toast(e.message); }
 }
 
@@ -351,7 +402,7 @@ $('#filter').insertAdjacentHTML('beforeend', '<option value="selesai">Selesai</o
 $('#joblist').addEventListener('click', e => { const t = e.target; if (t.dataset.see) seeJob(t.dataset.see, t.dataset.done ? 'selesai' : ''); });
 function renderStats(){
   const box = [['Job jalan', jobs.filter(j => j.aktif).length, 'job'], ['Pelamar', apps.length, 'pelamar'], ['Anggota', members.length, 'anggota'], ['Job selesai', apps.filter(isDone).length, 'selesai'], ['Menunggu bayaran', payouts.filter(p => p.status === 'diminta').length, 'bayar']];
-  $('#stats').innerHTML = box.map(([n, v, k]) => `<button class="btn" data-stat="${k}">${n}<br><b style="font-size:22px">${v}</b></button>`).join('');
+  $('#stats').innerHTML = box.map(([n, v, k]) => `<button class="stat-card" data-stat="${k}"><span class="stat-top">${n}</span><span class="stat-value">${v}</span></button>`).join('');
   $('#jobfilter').innerHTML = '<option value="">Semua job</option>' + jobs.map(j => `<option value="${esc(j.id)}">${esc(j.judul)} · ${esc(j.brand)}</option>`).join('');
   $('#jobfilter').value = jobF;
 }
@@ -377,6 +428,26 @@ $('#applist').addEventListener('click', async e => {
     toast(d.done ? 'Semua materi disetujui, fee masuk saldo' : 'Tersimpan'); await loadAll();
   } catch (err) { t.disabled = false; toast(err.message || 'Gagal menyimpan'); }
 });
+/* ---------- TAMPILAN: dashboard & menu ---------- */
+function closeMenu(){ $('#sidebar').classList.remove('open'); $('#overlay').classList.remove('show'); }
+$('#menuToggle').onclick = () => { $('#sidebar').classList.toggle('open'); $('#overlay').classList.toggle('show'); };
+$('#overlay').onclick = closeMenu;
+$('#bell').addEventListener('click', closeMenu);
+$('#logout').addEventListener('click', closeMenu);
+$('#refreshBtn').onclick = async () => { await loadAll(); if (token) toast('Data dimuat ulang'); };
+$('#quickAdd').onclick = () => { resetForm(); goTab('job'); $('#judul').focus(); };
+$('#todayDate').textContent = new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
+function renderDash(){
+  const pending = apps.filter(a => a.status === 'dikirim').length;
+  const reps = apps.filter(a => a.status === 'diterima' && Object.values(a.reports || {}).some(r => r.status !== 'setuju' && r.status !== 'revisi')).length;
+  const bayar = payouts.filter(p => p.status === 'diminta').length;
+  const todo = [[pending, 'Lamaran menunggu review', 'pelamar', 'dikirim'], [reps, 'Pelamar dengan report belum diperiksa', 'pelamar', 'diterima'], [bayar, 'Pencairan menunggu dibayar', 'bayar', '']].filter(x => x[0]);
+  $('#actionList').innerHTML = todo.length ? todo.map(([n, t, k, s]) => `<div class="action-row"><div class="action-number">${n}</div><div class="action-text"><b>${t}</b></div><button class="btn sm" data-todo="${k}" data-status="${s}">Buka</button></div>`).join('') : '<p class="muted small">Tidak ada tindakan tertunda.</p>';
+  const log = [...apps.map(a => [a.at, (a.data || {}).nama, 'melamar ' + ((a.snap || {}).judul || '')]), ...members.map(m => [m.createdAt, m.nama, 'mendaftar sebagai anggota']), ...payouts.map(p => [p.at, p.nama || 'Tanpa nama', 'meminta pencairan ' + rp(p.amount)])]
+    .filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 6);
+  $('#recentActivity').innerHTML = log.length ? log.map(([at, nama, ket]) => `<div class="action-row"><div class="action-text"><b>${esc(nama)}</b><small>${esc(ket)} · ${tgl(at)}</small></div></div>`).join('') : '<p class="muted small">Belum ada aktivitas.</p>';
+}
+$('#actionList').onclick = e => { const t = e.target.closest('[data-todo]'); if (!t) return; if (t.dataset.todo === 'pelamar') seeJob('', t.dataset.status); else goTab(t.dataset.todo); };
 show(); if (token) loadAll();
 </script>
 </body>
