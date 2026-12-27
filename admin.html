@@ -199,7 +199,7 @@ $('#filter').onchange = renderApps;
 let openMat = null;
 const MAT = [['link','Link materi / Google Drive'],['teks','Caption / teks video / komen'],['produk','Link produk'],['keterangan','Keterangan tambahan']];
 const matBlock = (m, i) => `<div data-matblock><p><b>Materi ${i+1}</b></p>${MAT.map(([k, label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}</div>`;
-const repView = a => Object.entries(a.reports || {}).map(([i, r]) => `<p><b>Report ${+i+1}</b>: ${esc(r.username)} ${/^https?:/i.test(r.postLink) ? `<a href="${esc(r.postLink)}" target="_blank" rel="noopener">Lihat posting</a>` : ''}${r.proof ? `<br><img src="${esc(r.proof)}" style="max-width:100%;max-height:260px">` : ''}</p>`).join('');
+const repView = a => Object.entries(a.reports || {}).map(([i, r]) => `<p><b>Report ${+i+1}</b>: ${esc(r.username)} ${/^https?:/i.test(r.postLink) ? `<a href="${esc(r.postLink)}" target="_blank" rel="noopener">Lihat posting</a>` : ''}${r.proof ? `<br><img src="${esc(r.proof)}" style="max-width:100%;max-height:260px">` : ''}<br>${r.status === 'setuju' ? '<b>Disetujui</b>' : r.status === 'revisi' ? `Menunggu revisi: ${esc(r.note)}` : `<button class="btn sm p" data-rev="setuju" data-app="${esc(a.id)}" data-idx="${i}">Setujui</button> <button class="btn sm" data-rev="revisi" data-app="${esc(a.id)}" data-idx="${i}">Revisi</button>`}</p>`).join('');
 function matForm(a){
   const L = Array.isArray(a.materials) && a.materials.length ? a.materials : [{}];
   return `<div class="card" style="margin-top:10px">${repView(a)}<b>Materi untuk pelamar</b><div data-matlist>${L.map(matBlock).join('')}</div>
@@ -367,6 +367,16 @@ $('#jobfilter').onchange = e => { jobF = e.target.value; renderApps(); };
 $('#csvapp').onclick = () => unduh('pelamar-plapi.csv', [['Nama','WhatsApp','Email','Job','Brand','Link akun','Followers','Status','Selesai','Link posting','Tanggal']].concat(apps.filter(a => !jobF || a.jobId === jobF).map(a => { const d = a.data || {}, s = a.snap || {}; return [d.nama, d.wa, d.email, s.judul, s.brand, d.link, d.followers, a.status, isDone(a) ? 'Ya' : 'Belum', Object.values(a.reports || {}).map(r => r.postLink).join(' | '), new Date(a.at).toISOString().slice(0, 10)]; })));
 $('#paylist').insertAdjacentHTML('beforebegin', '<div class="card"><button class="btn sm" id="csvpay">Unduh pembayaran (CSV)</button></div>');
 $('#csvpay').onclick = () => unduh('pembayaran-plapi.csv', [['Nama','WhatsApp','Jumlah','Metode','Rekening','Atas nama','Status']].concat(payouts.map(p => [p.nama, p.wa, p.amount, p.method, p.account, p.holder, p.status])));
+$('#applist').addEventListener('click', async e => {
+  const t = e.target.closest('[data-rev]'); if (!t) return;
+  const status = t.dataset.rev, note = status === 'revisi' ? (prompt('Keterangan revisi:') || '').trim() : '';
+  if (status === 'revisi' && !note) return;
+  t.disabled = true;
+  try {
+    const d = await api('/admin/review', {method:'POST', body:JSON.stringify({appId:t.dataset.app, idx:+t.dataset.idx, status, note})});
+    toast(d.done ? 'Semua materi disetujui, fee masuk saldo' : 'Tersimpan'); await loadAll();
+  } catch (err) { t.disabled = false; toast(err.message || 'Gagal menyimpan'); }
+});
 show(); if (token) loadAll();
 </script>
 </body>
