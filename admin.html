@@ -285,6 +285,7 @@ function renderApps(){
     const d = a.data || {}, s = a.snap || {}, st = ST[a.status] || ST.dikirim, link = safeUrl(d.link), wa = String(d.wa || '').replace(/\D/g, '');
     return `<div class="card"><span class="chip ${st[0]}">${st[1]}</span><span class="chip">${esc(d.tipe)}</span>
     <h2 style="margin-top:6px">${esc(d.nama)}</h2>
+    ${a.akunLain ? `<p><b>⚠️ Lamaran dari akun lama. Materi tidak akan tampil di akun anggota.</b><br><button class="btn sm p" data-pindah="${esc(a.id)}">Pindahkan ke akun aktif</button></p>` : ''}
     <div class="muted small">Melamar: ${esc(s.judul)} · ${esc(s.brand)} · ${tgl(a.at)}</div>
     <div class="kv"><b>WhatsApp</b><span>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">+${esc(wa)}</a>` : '-'}</span>
     <b>Email</b><span>${esc(d.email)}</span><b>Platform</b><span>${esc(d.platform)}</span>
@@ -310,6 +311,10 @@ $('#applist').addEventListener('click', async e => {
     return;
   }
   if (t.dataset.fee){ openFee(t.dataset.fee); return; }
+  if (t.dataset.pindah){
+    try { await api('/admin/applications/' + t.dataset.pindah + '/pindah', {method:'POST'}); toast('Lamaran dipindahkan'); loadAll(); } catch (err) { toast(err.message); }
+    return;
+  }
   if (t.dataset.mopen){ openMat = openMat === t.dataset.mopen ? null : t.dataset.mopen; renderApps(); return; }
   if (t.dataset.madd){
     const list = t.parentElement.querySelector('[data-matlist]');
