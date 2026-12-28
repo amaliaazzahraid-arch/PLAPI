@@ -1,0 +1,11 @@
+# Pengaturan deploy Worker PLAPI (tidak berisi password)
+name = "plapi-worker"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "plapi-db"
+database_id = "eccc23c1-7587-4245-9065-9d90ebee15b5"
