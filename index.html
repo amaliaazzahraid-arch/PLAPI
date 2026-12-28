@@ -967,7 +967,16 @@ document.addEventListener('submit', async e => {
     if (f.pass !== f.pass2) return err('Password dan ulangi password tidak sama.');
     if (db.users.some(x => x.email === email)) return err('Email sudah terdaftar. Silakan masuk.');
     const kodeReferral = String(f.referral || '').trim().toUpperCase();
-    if (kodeReferral && !cariPemilikReferral(kodeReferral, null)) return err('Kode referral tidak ditemukan. Periksa kembali kode yang dimasukkan.');
+    if (kodeReferral && !cariPemilikReferral(kodeReferral, null)){
+      /* pemilik kode biasanya ada di HP lain: tanyakan ke server */
+      let ada = false;
+      if (!Source.isDemo()) try {
+        const r = await fetch(apiBase() + '/referral?kode=' + encodeURIComponent(kodeReferral));
+        if (!r.ok) throw 0;
+        ada = (await r.json()).ada;
+      } catch { return err('Kode referral belum bisa diperiksa. Coba lagi, atau kosongkan dulu.'); }
+      if (!ada) return err('Kode referral tidak ditemukan. Periksa kembali kode yang dimasukkan.');
+    }
     const nu = {id:uid(), tipe:f.tipe, nama:f.nama.trim(), wa, email, passHash: await hash(f.pass), profil:{nama:f.nama.trim(), wa}, notifs:[], referredByCode:kodeReferral || null, wallet:{saldo:0,transaksi:[]}};
     if (!Source.isDemo() && await syncAuth(nu) === 409) return err('Email sudah terdaftar. Silakan masuk.');
     db.users.push(nu); save(); sid = nu.id; store.set('plapi.session', sid); tab = 'profil'; render(); cekJobBaru(); syncMember();
