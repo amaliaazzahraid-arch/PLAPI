@@ -75,6 +75,7 @@ body.guest .main{margin-left:0}
     <button class="" data-tab="pelamar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 14l2 2 4-4"/></svg>Lamaran Job <span class="n" id="cnt"></span></button>
     <button class="" data-tab="anggota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M18 15c2.5.5 4 2.5 4 6"/></svg>Data Anggota <span class="n" id="mcnt"></span></button>
     <button class="" data-tab="bayar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Saldo &amp; Pembayaran <span class="n" id="pcnt"></span></button>
+    <button class="" data-tab="debug"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 17h.01"/></svg>Debug</button>
   </nav>
   <div class="nav-label">PREFERENSI</div>
   <nav class="nav">
@@ -143,6 +144,8 @@ body.guest .main{margin-left:0}
       <div id="applist"></div>
     </div>
     <div id="tab-bayar" hidden><div id="paylist"></div></div>
+    <div id="tab-debug" hidden><div class="card"><button class="btn sm p" id="dbgcek">Cek sistem</button> <button class="btn sm" id="dbgsalin">Salin</button> <button class="btn sm bad" id="dbghapus">Hapus</button>
+      <pre id="dbgout" style="white-space:pre-wrap;word-break:break-word;font-size:12px;margin-top:12px">Ketuk Cek sistem.</pre></div></div>
     <div id="tab-anggota" hidden>
       <div class="card">
         <label style="margin:0 0 4px">Cari anggota (nama, WA, email)</label><input id="mq" placeholder="Ketik untuk mencari…">
@@ -158,7 +161,7 @@ body.guest .main{margin-left:0}
 </div>
 <div class="modal-backdrop" id="feeBox"><div class="modal" style="max-width:460px"><div class="modal-head"><h3>Terima Fee</h3></div><div class="modal-body" id="feeBody"></div><div class="modal-foot"><button class="btn" id="feeClose">Tutup</button><button class="btn ok" id="feeAcc">ACC · Sudah Ditransfer</button></div></div></div>
 <script>
-const JUDUL = {dash:'Dashboard Overview', job:'Manajemen Job', buat:'Buat Job', pelamar:'Lamaran Job', anggota:'Data Anggota', bayar:'Saldo & Pembayaran'};
+const JUDUL = {dash:'Dashboard Overview', job:'Manajemen Job', buat:'Buat Job', pelamar:'Lamaran Job', anggota:'Data Anggota', bayar:'Saldo & Pembayaran', debug:'Debug'};
 const API = (window.PLAPI_API || '').replace(/\/$/, '');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -170,7 +173,16 @@ let token = sessionStorage.getItem('plapi.admin') || '', jobs = [], apps = [], m
 function toast(m){ const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
 function show(){ $('#login').hidden = !!token; $('#app').hidden = !token; $('#logout').hidden = !token; document.body.classList.toggle('guest', !token); }
 function logout(){ token = ''; sessionStorage.removeItem('plapi.admin'); show(); }
+/* ---------- debug ---------- */
+const lokal = [];
+const catat = msg => { lokal.unshift({at:Date.now(), src:'admin', msg:String(msg).slice(0, 300)}); lokal.length = Math.min(lokal.length, 50); };
+addEventListener('error', e => catat('JS: ' + e.message + ' (baris ' + e.lineno + ')'));
+addEventListener('unhandledrejection', e => catat('JS: ' + (e.reason?.message || e.reason)));
 async function api(path, opt = {}){
+  try { return await apiAsli(path, opt); }
+  catch (e) { catat((opt.method || 'GET') + ' ' + path + ': ' + e.message); throw e; }
+}
+async function apiAsli(path, opt = {}){
   if (!API) throw new Error('config.js belum diisi URL Worker');
   const r = await fetch(API + path, {...opt, headers:{'Content-Type':'application/json', ...(token ? {Authorization:'Bearer ' + token} : {})}});
   const d = await r.json().catch(() => ({}));
@@ -178,6 +190,23 @@ async function api(path, opt = {}){
   if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
   return d;
 }
+async function cekSistem(){
+  const out = $('#dbgout'); out.textContent = 'Memeriksa…';
+  const cek = async (nama, fn) => { const t = Date.now(); try { const x = await fn(); return '✅ ' + nama + (x ? ': ' + x : '') + ' (' + (Date.now() - t) + ' ms)'; } catch (e) { return '❌ ' + nama + ': ' + e.message; } };
+  let server = [];
+  const hasil = [
+    await cek('Worker hidup', async () => { await apiAsli('/'); }),
+    await cek('Database & job', async () => (await apiAsli('/jobs')).length + ' job aktif'),
+    await cek('Lamaran', async () => { const l = await apiAsli('/admin/applications'); return l.length + ' total, ' + l.filter(x => x.akunLain).length + ' di akun lama'; }),
+    await cek('Catatan error', async () => { try { server = await apiAsli('/admin/debug'); } catch (e) { throw new Error(e.message === 'Tidak ditemukan' ? 'Worker belum diperbarui' : e.message); } return server.length + ' catatan'; })
+  ];
+  const baris = [...server, ...lokal].sort((x, y) => y.at - x.at).map(x => new Date(x.at).toLocaleString('id-ID') + ' [' + x.src + '] ' + x.msg);
+  out.textContent = hasil.join('\n') + '\nAlamat: ' + location.host + '\n\n' + (baris.join('\n') || 'Belum ada error.');
+}
+$('#dbgcek').onclick = cekSistem;
+document.querySelector('[data-tab="debug"]').addEventListener('click', cekSistem);
+$('#dbgsalin').onclick = () => navigator.clipboard.writeText($('#dbgout').textContent).then(() => toast('Disalin'), () => toast('Gagal menyalin'));
+$('#dbghapus').onclick = async () => { try { await api('/admin/debug', {method:'DELETE'}); lokal.length = 0; cekSistem(); } catch (e) { toast(e.message); } };
 $('#go').onclick = async () => {
   $('#lerr').innerHTML = ''; $('#go').disabled = true;
   try {
@@ -190,7 +219,7 @@ $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') $('#go').click
 $('#logout').onclick = logout;
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  ['dash', 'job', 'buat', 'pelamar', 'anggota', 'bayar'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
+  ['dash', 'job', 'buat', 'pelamar', 'anggota', 'bayar', 'debug'].forEach(n => $('#tab-' + n).hidden = n !== b.dataset.tab);
   $('#topTitle').textContent = JUDUL[b.dataset.tab]; closeMenu(); scrollTo(0, 0);
 });
 async function loadAll(){
