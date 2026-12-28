@@ -87,6 +87,7 @@ const ensure = env => ready ||= env.DB.batch([
   'CREATE TABLE IF NOT EXISTS job_extra (job_id TEXT PRIMARY KEY, min_gmv INTEGER, platform TEXT)',
   'CREATE TABLE IF NOT EXISTS errors (at INTEGER, src TEXT, msg TEXT)',
   'CREATE TABLE IF NOT EXISTS otp_kode (email TEXT PRIMARY KEY, hash TEXT, exp INTEGER, tries INTEGER, sent_at INTEGER, day TEXT, n INTEGER)',
+  'CREATE TABLE IF NOT EXISTS referrals (user_id TEXT PRIMARY KEY, code TEXT, at INTEGER)',
   'CREATE TABLE IF NOT EXISTS job_flags (job_id TEXT PRIMARY KEY, wajib_ss INTEGER)'
 ].map(q => env.DB.prepare(q))).catch(e => { ready = null; throw e; });
 const getCfg = async (env, k) => (await env.DB.prepare('SELECT v FROM config WHERE k=?').bind(k).first())?.v;
@@ -280,4 +281,358 @@ async function route(req, env, url, ctx) {
     const now = Date.now();
     await env.DB.prepare('INSERT OR IGNORE INTO applications (id,user_id,job_id,status,snap,data,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
       .bind(id, userId, jobId, 'dikirim', JSON.stringify(snap), JSON.stringify(data), now, now).run();
-    if (!await env.DB.prepare('SELECT id FROM applications WHERE id=?').bind(id).first()) return json({ 
+    if (!await env.DB.prepare('SELECT id FROM applications WHERE id=?').bind(id).first()) return json({ error: 'Lamaran tidak tersimpan' }, 409);
+    return json({ ok: true });
+  }
+
+  /* PUBLIK: status lamaran milik satu user */
+  if (path === '/applications' && m === 'GET') {
+    const userId = str(url.searchParams.get('userId'), 60);
+    if (!userId) return json([]);
+    const { results } = await env.DB.prepare('SELECT id, job_id, status, snap, data, created_at FROM applications WHERE user_id=? LIMIT 200').bind(userId).all();
+    /* snap + data (tanpa WA/email) supaya lamaran dari perangkat lain ikut tampil */
+    return json(results.map(r => { const { tipe, platform, link, followers, gmv, cart } = parse(r.data);
+      return { id: r.id, jobId: r.job_id, status: r.status, at: r.created_at, snap: parse(r.snap), data: { tipe, platform, link, followers, gmv, cart } }; }));
+  }
+
+  /* PUBLIK: cek kode referral. Kode = huruf nama (12) + 4 angka akhir WA, sama seperti di aplikasi */
+  if (path === '/referral' && m === 'GET') {
+    const kode = str(url.searchParams.get('kode'), 30).toUpperCase();
+    const { results } = await env.DB.prepare('SELECT nama,wa,profil FROM members LIMIT 5000').all();
+    const ada = results.some(u => {
+      const p = parse(u.profil);
+      const nama = String(p.nama || u.nama || 'ANGGOTA').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 12) || 'ANGGOTA';
+      const base = (nama + String(p.wa || u.wa || '').replace(/\D/g, '').slice(-4)).slice(0, 20);
+      return kode === base || (kode.startsWith(base) && /^[2-9]$/.test(kode.slice(base.length)));
+    });
+    return json({ ada });
+  }
+
+  /* PUBLIK: simpan / perbarui data anggota (tanpa password) */
+  if (path === '/members' && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 20000) return json({ error: 'Data terlalu besar' }, 413);
+    let b; try { b = JSON.parse(raw); } catch { return json({ error: 'JSON tidak valid' }, 400); }
+    const id = str(b.id, 60);
+    if (!id) return json({ error: 'Data tidak lengkap' }, 400);
+    const now = Date.now(), created = (+b.createdAt > 0 && +b.createdAt <= now) ? Math.floor(+b.createdAt) : now;
+    const tipe = ['creator', 'buzzer', 'both'].includes(b.tipe) ? b.tipe : 'creator';
+    await env.DB.prepare(`INSERT INTO members (id,tipe,nama,wa,email,profil,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET tipe=excluded.tipe, nama=excluded.nama, wa=excluded.wa, email=excluded.email, profil=excluded.profil, updated_at=excluded.updated_at`)
+      .bind(id, tipe, str(b.nama, 100), str(b.wa, 20), str(b.email, 120), JSON.stringify(cleanProfil(b.profil)), created, now).run();
+    /* catat siapa memakai kode siapa */
+    const ref = str(b.referredByCode, 30).toUpperCase();
+    if (ref) await env.DB.prepare('INSERT OR IGNORE INTO referrals (user_id,code,at) VALUES (?,?,?)').bind(id, ref, now).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/push/key' && m === 'GET') return json({ key: (await vapid(env)).pub });
+  if (path === '/push/latest' && m === 'GET') {
+    const r = await env.DB.prepare('SELECT id,judul,fee FROM jobs WHERE id=?').bind((await getCfg(env, 'last_job')) || '').first();
+    return json(r || {});
+  }
+  if (path === '/push/subscribe' && m === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const e = validEndpoint(b.endpoint);
+    if (!e) return json({ error: 'Endpoint tidak valid' }, 400);
+    await env.DB.prepare('INSERT OR REPLACE INTO push_subs (endpoint,tipe,at) VALUES (?,?,?)').bind(e, ['buzzer', 'both'].includes(b.tipe) ? b.tipe : 'creator', Date.now()).run();
+    if (b.userId) await env.DB.prepare('INSERT OR REPLACE INTO push_users (endpoint,user_id) VALUES (?,?)').bind(e, str(b.userId, 60)).run();
+    return json({ ok: true });
+  }
+  if (path === '/push/msg' && m === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    return json((await env.DB.prepare('SELECT title,body,tag,url FROM push_msg WHERE endpoint=?').bind(str(b.endpoint, 1000)).first()) || {});
+  }
+  if (path.startsWith('/wallet') && m === 'POST') return wallet(req, env, path, ctx);
+  if (path === '/proofs' && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 500000) return json({ error: 'Gambar terlalu besar' }, 413);
+    let b; try { b = JSON.parse(raw); } catch { return json({ error: 'JSON tidak valid' }, 400); }
+    const appId = str(b.appId, 60), link = str(b.link, 300), note = str(b.note, 500);
+    const image = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(b.image || '') ? b.image : '';
+    if (!link && !image) return json({ error: 'Isi link atau screenshot' }, 400);
+    const own = await env.DB.prepare('SELECT id FROM applications WHERE id=? AND user_id=?').bind(appId, str(b.userId, 60)).first();
+    if (!own) return json({ error: 'Tugas belum terkirim ke server' }, 404);
+    await env.DB.prepare('INSERT OR REPLACE INTO proofs (app_id,link,note,image,at) VALUES (?,?,?,?,?)').bind(appId, link, note, image, Date.now()).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/reports' && m === 'POST') {
+    const b = await req.json().catch(() => ({})), r = b.report || {}, id = str(b.applicationId, 60);
+    if (!await env.DB.prepare('SELECT id FROM applications WHERE id=? AND user_id=?').bind(id, str(b.userId, 60)).first()) return json({ error: 'Tugas tidak ditemukan' }, 404);
+    const proof = /^data:image\//.test(r.proof || '') && r.proof.length < 1800000 ? r.proof : '';
+    const idx = clampInt(b.idx, 4);
+    const prev = await env.DB.prepare('SELECT data FROM reports WHERE app_id=? AND idx=?').bind(id, idx).first();
+    const old = prev ? parse(prev.data) : null;
+    if (old && old.status === 'setuju') return json({ error: 'Report sudah disetujui' }, 409);
+    const history = old ? [...(old.history || []), { postLink: old.postLink, note: old.note, at: old.at }].slice(-10) : [];
+    await env.DB.prepare('INSERT OR REPLACE INTO reports (app_id,idx,data) VALUES (?,?,?)').bind(id, idx, JSON.stringify({ username: str(r.username, 100), postLink: str(r.postLink, 600), proof, at: Date.now(), status: 'menunggu', history })).run();
+    ctx.waitUntil(notifyAdmin(env, { title: 'Report masuk', body: str(r.username, 100), tag: 'report-' + id }));
+    return json({ ok: true });
+  }
+
+  if ((path === '/auth/forgot' || path === '/auth/reset') && m === 'POST') return otp(req, env, path);
+
+  if ((path === '/auth/save' || path === '/auth/login') && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 200000) return json({ error: 'Data terlalu besar' }, 413);
+    const b = parse(raw), email = str(b.email, 120).toLowerCase();
+    if (!email || !/^[a-f0-9]{64}$/.test(b.passHash || '')) return json({ error: 'Data tidak lengkap' }, 400);
+    const ph = await hmac(env.TOKEN_SECRET, 'pw:' + b.passHash);
+    const row = await env.DB.prepare('SELECT * FROM logins WHERE email=?').bind(email).first();
+    if (path === '/auth/save') {
+      const uid = str(b.user?.id, 60);
+      if (!uid) return json({ error: 'Data tidak lengkap' }, 400);
+      if (row && (row.user_id !== uid || !safeEq(row.pass_hash, ph))) return json({ error: 'Email sudah terdaftar' }, 409);
+      await env.DB.prepare('INSERT OR REPLACE INTO logins (email,user_id,pass_hash,data) VALUES (?,?,?,?)').bind(email, uid, ph, JSON.stringify(b.user)).run();
+      return json({ ok: true });
+    }
+    if (!row) return json({ error: 'Belum terdaftar' }, 404);
+    if (!safeEq(row.pass_hash, ph)) { await sleep(700); return json({ error: 'Password salah' }, 401); }
+    const key = str(b.key, 100);
+    /* kunci saldo: simpan 5 perangkat terakhir, supaya perangkat lama tidak ditolak */
+    if (key.length >= 20) await env.DB.prepare("UPDATE accounts SET key_hash=substr(CASE WHEN key_hash='' THEN ?1 ELSE ?1||','||key_hash END,1,219) WHERE user_id=?2").bind(await hmac(env.TOKEN_SECRET, key), row.user_id).run();
+    const { results } = await env.DB.prepare('SELECT * FROM applications WHERE user_id=? LIMIT 200').bind(row.user_id).all();
+    return json({ user: { ...parse(row.data), passHash: b.passHash }, apps: results.map(r => ({ id: r.id, userId: r.user_id, jobId: r.job_id, status: r.status, at: r.created_at, sync: 'terkirim', snap: parse(r.snap), data: parse(r.data) })) });
+  }
+
+  /* ADMIN: login */
+  if (path === '/admin/login' && m === 'POST') {
+    if (!env.ADMIN_USER || !env.ADMIN_PASS || !env.TOKEN_SECRET) return json({ error: 'Secret belum diatur di Cloudflare' }, 500);
+    let b = {}; try { b = await req.json(); } catch {}
+    const ok = safeEq(str(b.username, 100), env.ADMIN_USER) & safeEq(String(b.password ?? '').slice(0, 200), env.ADMIN_PASS);
+    if (!ok) { await sleep(700); return json({ error: 'Username atau password salah' }, 401); }
+    return json({ token: await makeToken(env) });
+  }
+
+  if (path.startsWith('/admin/')) {
+    if (!(await isAdmin(req, env))) return json({ error: 'Tidak diizinkan' }, 401);
+
+    if (path === '/admin/debug' && m === 'GET') return json((await env.DB.prepare('SELECT at,src,msg FROM errors ORDER BY rowid DESC LIMIT 100').all()).results);
+    if (path === '/admin/debug' && m === 'DELETE') { await env.DB.prepare('DELETE FROM errors').run(); return json({ ok: true }); }
+
+    if (path === '/admin/jobs' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 300').all();
+      return json(results.map(rowToJob));
+    }
+    if (path === '/admin/jobs' && m === 'POST') {
+      const j = cleanJob(await req.json().catch(() => ({})));
+      if (!j.judul || !j.brand) return json({ error: 'Judul dan brand wajib diisi' }, 400);
+      const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      await env.DB.prepare('INSERT INTO jobs (id,judul,brand,untuk,platform,kategori,fee,kuota,min_followers,barter,deadline,deskripsi,ketentuan,aktif,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(id, j.judul, j.brand, j.untuk, j.platform, j.kategori, j.fee, j.kuota, j.min_followers, j.barter, j.deadline, j.deskripsi, j.ketentuan, j.aktif, Date.now()).run();
+      if (j.aktif) ctx.waitUntil(notifyJob(env, id, j.untuk));
+      return json({ ok: true, id });
+    }
+    let mm = path.match(/^\/admin\/jobs\/([\w-]+)$/);
+    if (mm && m === 'PUT') {
+      const j = cleanJob(await req.json().catch(() => ({})));
+      if (!j.judul || !j.brand) return json({ error: 'Judul dan brand wajib diisi' }, 400);
+      const before = await env.DB.prepare('SELECT aktif FROM jobs WHERE id=?').bind(mm[1]).first();
+      await env.DB.prepare('UPDATE jobs SET judul=?,brand=?,untuk=?,platform=?,kategori=?,fee=?,kuota=?,min_followers=?,barter=?,deadline=?,deskripsi=?,ketentuan=?,aktif=? WHERE id=?')
+        .bind(j.judul, j.brand, j.untuk, j.platform, j.kategori, j.fee, j.kuota, j.min_followers, j.barter, j.deadline, j.deskripsi, j.ketentuan, j.aktif, mm[1]).run();
+      if (j.aktif && before && !before.aktif) ctx.waitUntil(notifyJob(env, mm[1], j.untuk));
+      return json({ ok: true });
+    }
+    if (mm && m === 'DELETE') { await env.DB.prepare('DELETE FROM jobs WHERE id=?').bind(mm[1]).run(); return json({ ok: true }); }
+
+    if (path === '/admin/applications' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM applications ORDER BY created_at DESC LIMIT 1000').all();
+      /* tandai lamaran yang tidak menempel ke akun login anggota (materinya tidak akan terlihat) */
+      const akun = new Map((await env.DB.prepare('SELECT email,user_id FROM logins').all()).results.map(x => [x.email, x.user_id]));
+      return json(results.map(r => { const data = parse(r.data), uid = akun.get(str(data.email, 120).toLowerCase());
+        return { id: r.id, userId: r.user_id, jobId: r.job_id, status: r.status, at: r.created_at, snap: parse(r.snap), data, akunLain: !!uid && uid !== r.user_id }; }));
+    }
+    mm = path.match(/^\/admin\/applications\/([\w-]+)$/);
+    if (mm && m === 'PUT') {
+      const b = await req.json().catch(() => ({}));
+      if (!['dikirim', 'diterima', 'ditolak'].includes(b.status)) return json({ error: 'Status tidak valid' }, 400);
+      await env.DB.prepare('UPDATE applications SET status=?, updated_at=? WHERE id=?').bind(b.status, Date.now(), mm[1]).run();
+      return json({ ok: true });
+    }
+
+    mm = path.match(/^\/admin\/applications\/([\w-]+)\/pindah$/);
+    if (mm && m === 'POST') {
+      const a = await env.DB.prepare('SELECT data FROM applications WHERE id=?').bind(mm[1]).first();
+      const login = a && await env.DB.prepare('SELECT user_id FROM logins WHERE email=?').bind(str(parse(a.data).email, 120).toLowerCase()).first();
+      if (!login) return json({ error: 'Akun dengan email ini tidak ditemukan' }, 404);
+      if (await env.DB.prepare('SELECT app_id FROM earnings WHERE app_id=?').bind(mm[1]).first()) return json({ error: 'Fee sudah masuk saldo akun lama, tidak bisa dipindah' }, 409);
+      await env.DB.prepare('UPDATE applications SET user_id=?, updated_at=? WHERE id=?').bind(login.user_id, Date.now(), mm[1]).run();
+      return json({ ok: true });
+    }
+
+    if (path === '/admin/proofs' && m === 'GET') {
+      const { results } = await env.DB.prepare("SELECT app_id AS appId, link, note, at, image<>'' AS hasImage FROM proofs ORDER BY at DESC LIMIT 1000").all();
+      return json(results);
+    }
+    mm = path.match(/^\/admin\/proofs\/([\w-]+)$/);
+    if (mm && m === 'GET') return json((await env.DB.prepare('SELECT image FROM proofs WHERE app_id=?').bind(mm[1]).first()) || {});
+
+    if (path === '/admin/push/subscribe' && m === 'POST') {
+      const e = validEndpoint((await req.json().catch(() => ({}))).endpoint);
+      if (!e) return json({ error: 'Endpoint tidak valid' }, 400);
+      await env.DB.prepare('INSERT OR REPLACE INTO push_admin (endpoint,at) VALUES (?,?)').bind(e, Date.now()).run();
+      return json({ ok: true });
+    }
+    if (path === '/admin/review' && m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const id = str(b.appId, 60), idx = clampInt(b.idx, 4), note = str(b.note, 500);
+      if (!['setuju', 'revisi'].includes(b.status)) return json({ error: 'Status tidak valid' }, 400);
+      if (b.status === 'revisi' && !note) return json({ error: 'Isi keterangan revisi' }, 400);
+      const row = await env.DB.prepare('SELECT data FROM reports WHERE app_id=? AND idx=?').bind(id, idx).first();
+      const a = await env.DB.prepare('SELECT user_id,job_id FROM applications WHERE id=?').bind(id).first();
+      if (!row || !a) return json({ error: 'Report tidak ditemukan' }, 404);
+      const d = parse(row.data);
+      if (d.status === 'setuju') return json({ ok: true });
+      await env.DB.prepare('UPDATE reports SET data=? WHERE app_id=? AND idx=?').bind(JSON.stringify({ ...d, status: b.status, note: b.status === 'revisi' ? note : '', reviewedAt: Date.now() }), id, idx).run();
+      ctx.waitUntil(notifyUser(env, a.user_id, b.status === 'revisi' ? { title: 'Revisi Materi ' + (idx + 1), body: note, tag: 'rev-' + id } : { title: 'Materi ' + (idx + 1) + ' disetujui', body: 'Cek di Job Saya', tag: 'ok-' + id }));
+      /* semua materi disetujui -> fee masuk saldo, sekali saja */
+      const mr = await env.DB.prepare('SELECT data FROM materials WHERE app_id=?').bind(id).first();
+      const total = mr ? (JSON.parse(mr.data).length || 0) : 0;
+      const { results } = await env.DB.prepare('SELECT idx,data FROM reports WHERE app_id=?').bind(id).all();
+      let done = total > 0 && results.filter(x => x.idx < total && parse(x.data).status === 'setuju').length === total;
+      if (done) {
+        const job = await env.DB.prepare('SELECT judul,fee FROM jobs WHERE id=?').bind(a.job_id).first();
+        if (job && job.fee > 0) {
+          const r = await env.DB.prepare('INSERT OR IGNORE INTO earnings (app_id,user_id,amount,judul,at) VALUES (?,?,?,?,?)').bind(id, a.user_id, job.fee, job.judul, Date.now()).run();
+          if (r.meta.changes) ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+        } else done = false;
+      }
+      return json({ ok: true, done });
+    }
+    if (path === '/admin/earnings' && m === 'GET') return json((await env.DB.prepare('SELECT app_id AS appId FROM earnings').all()).results);
+    if (path === '/admin/earnings' && m === 'POST') {
+      const id = str((await req.json().catch(() => ({}))).appId, 60);
+      const a = await env.DB.prepare('SELECT user_id,job_id,snap FROM applications WHERE id=?').bind(id).first();
+      if (!a) return json({ error: 'Lamaran tidak ditemukan' }, 404);
+      const job = await env.DB.prepare('SELECT judul,fee FROM jobs WHERE id=?').bind(a.job_id).first();
+      if (!job || !(job.fee > 0)) return json({ error: 'Job sudah dihapus atau fee kosong' }, 400);
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO earnings (app_id,user_id,amount,judul,at) VALUES (?,?,?,?,?)').bind(id, a.user_id, job.fee, job.judul, Date.now()).run();
+      await env.DB.prepare("UPDATE applications SET status='diterima', updated_at=? WHERE id=?").bind(Date.now(), id).run();
+      if (r.meta.changes) ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+      return json({ ok: true });
+    }
+    mm = path.match(/^\/admin\/fee\/([\w-]+)$/);
+    if (mm && (m === 'GET' || m === 'POST')) {
+      const id = mm[1];
+      const e = await env.DB.prepare('SELECT user_id, amount, judul FROM earnings WHERE app_id=?').bind(id).first();
+      if (!e) return json({ error: 'Fee belum masuk saldo' }, 404);
+      const acc = await env.DB.prepare('SELECT data FROM accounts WHERE user_id=?').bind(e.user_id).first();
+      const data = parse(acc?.data);
+      const rekening = [data.dana && { ...data.dana, bank: 'DANA' }, ...(data.banks || [])].filter(r => r && r.nomor && r.nama && r.bank);
+      const paid = !!(await feeUser(env, e.user_id)).get(id)?.paidAt;
+      const saldo = (await env.DB.prepare(`SELECT ${SALDO} AS s`).bind(e.user_id).first()).s;
+      if (m === 'GET') return json({ amount: e.amount, judul: e.judul, rekening, paid, saldo });
+      const b = await req.json().catch(() => ({}));
+      const r = rekening[clampInt(b.rekening, 5)];
+      if (paid) return json({ error: 'Fee ini sudah dibayar' }, 409);
+      if (!r) return json({ error: 'Anggota belum mengisi rekening' }, 400);
+      /* id unik per tugas + cek saldo dalam satu query: tidak bisa dibayar dua kali */
+      const now = Date.now();
+      const res = await env.DB.prepare(`INSERT OR IGNORE INTO payouts (id,user_id,amount,method,account,holder,status,at,paid_at) SELECT ?2,?1,?3,?4,?5,?6,'dibayar',?7,?7 WHERE ${SALDO} >= ?3`)
+        .bind(e.user_id, 'fee-' + id, e.amount, r.bank, r.nomor, r.nama, now).run();
+      if (!res.meta.changes) return json({ error: 'Saldo tidak cukup: cek permintaan pencairan di Saldo & Pembayaran' }, 409);
+      ctx.waitUntil(notifyUser(env, e.user_id, { title: 'Fee sudah ditransfer ✅', body: '+' + rupiah(e.amount) + ' ' + e.judul, tag: 'fee-' + id }));
+      return json({ ok: true });
+    }
+
+    if (path === '/admin/payouts' && m === 'GET') {
+      const { results } = await env.DB.prepare("SELECT p.id,p.amount,p.method,p.account,p.holder,p.status,p.at,p.paid_at,m.nama,m.wa,e.judul FROM payouts p LEFT JOIN members m ON m.id=p.user_id LEFT JOIN earnings e ON p.id='fee-'||e.app_id ORDER BY p.status='dibayar', p.at DESC LIMIT 500").all();
+      return json(results);
+    }
+    mm = path.match(/^\/admin\/payouts\/([\w-]+)$/);
+    if (mm && m === 'PUT') {
+      const p = await env.DB.prepare('SELECT user_id,amount FROM payouts WHERE id=?').bind(mm[1]).first();
+      const r = await env.DB.prepare("UPDATE payouts SET status='dibayar', paid_at=? WHERE id=? AND status='diminta'").bind(Date.now(), mm[1]).run();
+      if (r.meta.changes) ctx.waitUntil(notifyUser(env, p.user_id, { title: 'Sudah dibayar ✅', body: 'Pencairan ' + rupiah(p.amount) + ' sudah dikirim admin', tag: mm[1] }));
+      return json({ ok: true });
+    }
+
+    if (path === '/admin/members' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY created_at DESC LIMIT 2000').all();
+      return json(results.map(r => ({ id: r.id, tipe: r.tipe, nama: r.nama, wa: r.wa, email: r.email, profil: parse(r.profil), createdAt: r.created_at, updatedAt: r.updated_at })));
+    }
+    /* reset password anggota; akun yang belum ada di server dibuatkan dari data anggota */
+    mm = path.match(/^\/admin\/members\/([\w-]+)\/password$/);
+    if (mm && m === 'POST') {
+      const password = String((await req.json().catch(() => ({}))).password ?? '');
+      if (password.length < 8) return json({ error: 'Password minimal 8 karakter' }, 400);
+      const u = await env.DB.prepare('SELECT * FROM members WHERE id=?').bind(mm[1]).first();
+      const email = str(u?.email, 120).toLowerCase();
+      if (!email) return json({ error: 'Anggota atau email tidak ditemukan' }, 404);
+      await setPassword(env, email, await sha256(password), u);
+      return json({ ok: true });
+    }
+    mm = path.match(/^\/admin\/members\/([\w-]+)$/);
+    if (mm && m === 'DELETE') { await env.DB.prepare('DELETE FROM members WHERE id=?').bind(mm[1]).run(); return json({ ok: true }); }
+  }
+  return json({ error: 'Tidak ditemukan' }, 404);
+}
+
+/* ---------- tambahan: materi, minimal GMV, platform ---------- */
+async function extra(req, env, url, ctx) {
+  const path = url.pathname.replace(/\/+$/, '') || '/', m = req.method;
+  const copy = (m === 'PUT' || m === 'POST') && path.startsWith('/admin/') && path !== '/admin/login' ? req.clone() : null;
+  const res = await route(req, env, url, ctx);
+  if (!res.ok) return res;
+  const isJobs = path === '/jobs' || path === '/admin/jobs';
+  const isApps = path === '/applications' || path === '/admin/applications';
+  let mm;
+
+  if (m === 'GET' && (isJobs || isApps)) {
+    await ensure(env);
+    const list = await res.json();
+    const { results } = await env.DB.prepare(isJobs ? 'SELECT * FROM job_extra' : 'SELECT * FROM materials').all();
+    const map = new Map(results.map(r => [isJobs ? r.job_id : r.app_id, r]));
+    const reps = isApps ? (await env.DB.prepare(path === '/applications' ? "SELECT app_id, idx, data FROM reports WHERE app_id IN (SELECT id FROM applications WHERE user_id=?)" : 'SELECT * FROM reports').bind(...(path === '/applications' ? [str(url.searchParams.get('userId'), 60)] : [])).all()).results : [];
+    const flags = new Map((await env.DB.prepare('SELECT * FROM job_flags').all()).results.map(r => [r.job_id, !!r.wajib_ss]));
+    let fees = new Map();
+    if (path === '/applications') fees = await feeUser(env, str(url.searchParams.get('userId'), 60));
+    return json(list.map(x => {
+      if (path === '/applications') x = { ...x, wajibSs: flags.get(x.jobId) || false, fee: fees.get(x.id) || null };
+      const rs = reps.filter(q => q.app_id === x.id);
+      if (rs.length) x = { ...x, reports: Object.fromEntries(rs.map(q => { const d = parse(q.data); return [q.idx, path === '/applications' ? { at: d.at, status: d.status, note: d.note } : d]; })) };
+      const r = map.get(x.id);
+      if (isJobs) return { ...x, minGmv: r?.min_gmv || 0, platform: r?.platform || x.platform, wajibSs: flags.get(x.id) || false };
+      return r ? { ...x, materials: parse(r.data) } : x;
+    }));
+  }
+
+  if (!copy) return res;
+  const b = await copy.json().catch(() => ({}));
+
+  if (m === 'PUT' && (mm = path.match(/^\/admin\/applications\/([\w-]+)$/)) && Array.isArray(b.materials)) {
+    await ensure(env);
+    const mats = b.materials.slice(0, 5).map(x => ({ link: str(x?.link, 1000), teks: str(x?.teks, 3000), produk: str(x?.produk, 1000), keterangan: str(x?.keterangan, 1000) }));
+    await env.DB.prepare('INSERT OR REPLACE INTO materials (app_id,data) VALUES (?,?)').bind(mm[1], JSON.stringify(mats)).run();
+    const a = await env.DB.prepare('SELECT user_id FROM applications WHERE id=?').bind(mm[1]).first();
+    if (a) ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Materi sudah tersedia', body: 'Buka Job Saya untuk lihat materi', tag: 'materi-' + mm[1] }));
+  }
+
+  mm = path.match(/^\/admin\/jobs\/([\w-]+)$/);
+  if ((m === 'POST' && path === '/admin/jobs') || (m === 'PUT' && mm)) {
+    await ensure(env);
+    const id = mm ? mm[1] : (await res.clone().json()).id;
+    const platform = ['TikTok', 'Instagram', 'Shopee', 'Facebook', 'YouTube', 'Threads'].includes(b.platform) ? b.platform : 'TikTok';
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR REPLACE INTO job_extra (job_id,min_gmv,platform) VALUES (?,?,?)').bind(id, clampInt(b.minGmv), platform),
+      env.DB.prepare('UPDATE jobs SET platform=? WHERE id=?').bind(platform, id),
+      env.DB.prepare('INSERT OR REPLACE INTO job_flags (job_id,wajib_ss) VALUES (?,?)').bind(id, b.wajibSs ? 1 : 0)
+    ]);
+  }
+  return res;
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const cors = corsHeaders(env, req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    let res;
+    try { res = await extra(req, env, new URL(req.url), ctx); } catch (e) {
+      await logErr(env, 'server', req.method + ' ' + new URL(req.url).pathname + ': ' + e?.message);
+      res = json({ error: 'Kesalahan server' }, 500);
+    }
+    Object.entries(cors).forEach(([k, v]) => res.headers.set(k, v));
+    return res;
+  }
+};
