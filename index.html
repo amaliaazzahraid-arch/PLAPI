@@ -611,7 +611,7 @@ function cekJobBaru(){
 const unread = u => (u.notifs || []).filter(n => !n.read).length;
 
 /* ================= STATE UI ================= */
-let authMode = 'daftar', authType = 'creator', tab = 'dash', portal = null, panel = false, installEvt = null, adminModal = false, adminLoggedIn = false;
+let authMode = 'masuk', authType = 'creator', tab = 'dash', portal = null, panel = false, installEvt = null, adminModal = false, adminLoggedIn = false;
 let F = {q:'', plat:'', sort:'baru'};
 
 /* ---------- auth ---------- */
@@ -965,7 +965,7 @@ document.addEventListener('submit', async e => {
     if (!/^\S+@\S+\.\S+$/.test(email)) return err('Email tidak valid.');
     if ((f.pass || '').length < 8) return err('Password minimal 8 karakter.');
     if (f.pass !== f.pass2) return err('Password dan ulangi password tidak sama.');
-    if (db.users.some(x => x.email === email)) return err('Email sudah terdaftar. Silakan masuk.');
+    if (db.users.some(x => x.email === email)) return err('Email sudah terdaftar. Jangan daftar lagi: pilih Masuk, atau ketuk Lupa password di halaman Masuk.');
     const kodeReferral = String(f.referral || '').trim().toUpperCase();
     if (kodeReferral && !cariPemilikReferral(kodeReferral, null)){
       /* pemilik kode biasanya ada di HP lain: tanyakan ke server */
@@ -978,7 +978,7 @@ document.addEventListener('submit', async e => {
       if (!ada) return err('Kode referral tidak ditemukan. Periksa kembali kode yang dimasukkan.');
     }
     const nu = {id:uid(), tipe:f.tipe, nama:f.nama.trim(), wa, email, passHash: await hash(f.pass), profil:{nama:f.nama.trim(), wa}, notifs:[], referredByCode:kodeReferral || null, wallet:{saldo:0,transaksi:[]}};
-    if (!Source.isDemo() && await syncAuth(nu) === 409) return err('Email sudah terdaftar. Silakan masuk.');
+    if (!Source.isDemo() && await syncAuth(nu) === 409) return err('Email sudah terdaftar. Jangan daftar lagi: pilih Masuk, atau ketuk Lupa password di halaman Masuk.');
     db.users.push(nu); save(); sid = nu.id; store.set('plapi.session', sid); tab = 'profil'; render(); cekJobBaru(); syncMember();
     toast(' Akun berhasil dibuat! Selamat bergabung di PLAPI.');
      if (CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl, '_blank', 'noopener');
@@ -1010,7 +1010,7 @@ document.addEventListener('submit', async e => {
     if (!Source.isDemo()) r = await authApi('/auth/login', {email, passHash:ph, key});
     if (r.user){
       if (x && x.id === r.user.id) x.passHash = ph;
-      else if (!x || x.passHash !== ph){ db.users = db.users.filter(v => v.email !== email); x = r.user; db.users.push(x); }
+      else { db.users = db.users.filter(v => v.email !== email); x = r.user; db.users.push(x); }   // akun server yang dipakai
       if (x.id === r.user.id){
         (r.apps || []).forEach(a => { if (!db.apps.some(b => b.id === a.id)) db.apps.push(a); });
         try { localStorage.setItem('plapi.kunci.' + x.id, key); } catch {}
@@ -1021,7 +1021,7 @@ document.addEventListener('submit', async e => {
       if (r.status === 401 && x && x.passHash === ph){ delete x.passHash; save(); }
       if (x || r.status === 401) return err('Password salah. Kalau lupa, ketuk Lupa password.');
       if (r.status === 0 && !Source.isDemo()) return err('Tidak bisa terhubung ke server. Coba lagi.');
-      if (r.status === 404 && r.error === 'Belum terdaftar') return err('Akun belum ada di server. Kalau sudah pernah daftar, buka dulu PLAPI di browser yang biasa dipakai, atau minta admin reset password kamu.');
+      if (r.status === 404 && r.error === 'Belum terdaftar') return err('Kalau kamu sudah pernah daftar, jangan daftar lagi. Ketuk Lupa password untuk membuat password baru. Belum pernah? Pilih Daftar.');
       if (Source.isDemo()) return err('Akun belum terdaftar. Silakan daftar dulu.');
       return err('Server sedang bermasalah (kode ' + r.status + '). Coba lagi.');
     }
