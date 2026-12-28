@@ -350,6 +350,24 @@ body:has(#px button) .page{padding-bottom:calc(260px + env(safe-area-inset-botto
 <div id="toasts" aria-live="polite"></div>
 <script src="config.js"></script>
 <script>
+/* lapor error ke tab Debug admin (maks. 5 per sesi) */
+(() => {
+  const api = (window.PLAPI_API || '').replace(/\/$/, ''); if (!api) return;
+  const asli = window.fetch.bind(window), sudah = new Set();
+  const lapor = msg => {
+    if (sudah.has(msg) || sudah.size >= 5) return; sudah.add(msg);
+    asli(api + '/debug/log', {method:'POST', body:JSON.stringify({msg:msg + ' · ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : 'lainnya')})}).catch(() => {});
+  };
+  addEventListener('error', e => lapor('JS: ' + e.message + ' (baris ' + e.lineno + ')'));
+  addEventListener('unhandledrejection', e => lapor('JS: ' + (e.reason?.message || e.reason)));
+  window.fetch = async (u, o) => {
+    const r = await asli(u, o), url = String(u);
+    if (url.startsWith(api) && (r.status >= 500 || r.status === 403 || r.status === 413)) lapor('HTTP ' + r.status + ' ' + url.slice(api.length).split('?')[0]);
+    return r;
+  };
+})();
+</script>
+<script>
 /* ================= PENGATURAN ================= */
 const CONFIG = {
   /* Alamat API aplikasi brand. Kosong = pakai job contoh di perangkat ini. */
