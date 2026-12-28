@@ -60,6 +60,13 @@ body.guest .main{margin-left:0}
 .jobgrid .acts{margin-top:9px;gap:5px}.jobgrid .btn.sm{padding:6px 9px;font-size:11px}
 .pager{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:16px}
 @media(max-width:760px){.jobgrid{grid-template-columns:1fr}}
+/* tampilan putih: panel putih, kotak krem, pilihan bergaris ungu */
+body,.topbar{background:#f3f4f8}.topbar{background:#fff}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;background:#fff;padding:20px;margin-bottom:18px;box-shadow:0 4px 18px #23274b0d}
+#stats .stat-card{background:#fff4ee;border:2px solid transparent;border-radius:2px;box-shadow:none;min-height:124px;padding:14px;text-align:left;display:flex;flex-direction:column;justify-content:space-between}
+#stats .stat-card:hover,#stats .stat-card:focus-visible,#stats .stat-card:active{border-color:#8b5cf6;outline:0}
+.card,.panel{box-shadow:0 4px 18px #23274b0d;border-radius:4px;background:#fff}
+@media(max-width:760px){#stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}#stats .stat-card{min-height:104px}}
 </style>
 <script src="config.js"></script>
 </head>
@@ -494,12 +501,12 @@ function seeJob(id, status){ jobF = id; $('#filter').value = status; renderApps(
 $('#filter').insertAdjacentHTML('beforeend', '<option value="selesai">Selesai</option>');
 $('#joblist').addEventListener('click', e => { const t = e.target; if (t.dataset.see) seeJob(t.dataset.see, t.dataset.done ? 'selesai' : ''); });
 function renderStats(){
-  const box = [['Job jalan', jobs.filter(j => j.aktif).length, 'job'], ['Pelamar', apps.length, 'pelamar'], ['Anggota', members.length, 'anggota'], ['Job selesai', apps.filter(isDone).length, 'selesai'], ['Menunggu bayaran', payouts.filter(p => p.status === 'diminta').length, 'bayar']];
+  const box = [['Job jalan', jobs.filter(j => j.aktif).length, 'job'], ['Pelamar', apps.length, 'pelamar'], ['Anggota', members.length, 'anggota'], ['Job selesai', apps.filter(isDone).length, 'selesai'], ['Menunggu bayaran', payouts.filter(p => p.status === 'diminta').length, 'bayar'], ['Menunggu review', apps.filter(a => a.status === 'dikirim').length, 'review']];
   $('#stats').innerHTML = box.map(([n, v, k]) => `<button class="stat-card" data-stat="${k}"><span class="stat-top">${n}</span><span class="stat-value">${v}</span></button>`).join('');
   $('#jobfilter').innerHTML = '<option value="">Semua job</option>' + jobs.map(j => `<option value="${esc(j.id)}">${esc(j.judul)} · ${esc(j.brand)}</option>`).join('');
   $('#jobfilter').value = jobF;
 }
-$('#stats').onclick = e => { const k = e.target.closest('[data-stat]')?.dataset.stat; if (!k) return; if (k === 'selesai' || k === 'pelamar') seeJob('', k === 'selesai' ? 'selesai' : ''); else goTab(k); };
+$('#stats').onclick = e => { const k = e.target.closest('[data-stat]')?.dataset.stat; if (!k) return; if (k === 'review') seeJob('', 'dikirim'); else if (k === 'selesai' || k === 'pelamar') seeJob('', k === 'selesai' ? 'selesai' : ''); else goTab(k); };
 function unduh(name, rows){
   const q = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
   const a = document.createElement('a');
