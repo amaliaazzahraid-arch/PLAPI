@@ -202,6 +202,14 @@ async function setPassword(env, email, passHash, u) {
   /* semua perangkat harus login ulang untuk membuka saldo */
   await env.DB.prepare("UPDATE accounts SET key_hash='' WHERE user_id IN (SELECT user_id FROM logins WHERE email=?)").bind(email).run();
 }
+/* lamaran dengan email ini yang menempel di ID lama dipindah ke akun login. Yang fee-nya sudah masuk saldo tidak disentuh. */
+async function satukanLamaran(env, email) {
+  const login = await env.DB.prepare('SELECT user_id FROM logins WHERE email=?').bind(email).first();
+  if (!login) return;
+  const { results } = await env.DB.prepare('SELECT id,data FROM applications WHERE user_id<>?1 AND instr(lower(data), ?2)>0 AND id NOT IN (SELECT app_id FROM earnings)').bind(login.user_id, email).all();
+  for (const a of results) if (str(parse(a.data).email, 120).toLowerCase() === email)
+    await env.DB.prepare('UPDATE applications SET user_id=?, updated_at=? WHERE id=?').bind(login.user_id, Date.now(), a.id).run();
+}
 async function otp(req, env, path) {
   const b = await req.json().catch(() => ({})), email = str(b.email, 120).toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: 'Email tidak valid' }, 400);
@@ -238,6 +246,7 @@ async function otp(req, env, path) {
   if (!u && !await env.DB.prepare('SELECT email FROM logins WHERE email=?').bind(email).first()) return salah();
   await env.DB.prepare("UPDATE otp_kode SET hash='', exp=0 WHERE email=?").bind(email).run();
   await setPassword(env, email, b.passHash, u);
+  await satukanLamaran(env, email);
   return json({ ok: true });
 }
 
@@ -384,6 +393,10 @@ async function route(req, env, url, ctx) {
       const uid = str(b.user?.id, 60);
       if (!uid) return json({ error: 'Data tidak lengkap' }, 400);
       if (row && (row.user_id !== uid || !safeEq(row.pass_hash, ph))) return json({ error: 'Email sudah terdaftar' }, 409);
+      if (!row) {
+        const { results } = await env.DB.prepare('SELECT id FROM members WHERE lower(email)=?').bind(email).all();
+        if (results.length && !results.some(x => x.id === uid)) return json({ error: 'Email sudah terdaftar' }, 409);
+      }
       await env.DB.prepare('INSERT OR REPLACE INTO logins (email,user_id,pass_hash,data) VALUES (?,?,?,?)').bind(email, uid, ph, JSON.stringify(b.user)).run();
       return json({ ok: true });
     }
