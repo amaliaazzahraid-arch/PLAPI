@@ -185,7 +185,7 @@ h1,h2,h3,.logo{font-family:var(--head);font-weight:600;letter-spacing:-.3px}
   .hero-card{grid-template-columns:1fr;padding:20px}.hero-card .mascot{width:70px;height:70px}
   .hero-card h2{font-size:24px}
   .pagehead h1{font-size:26px}
-  .bottom{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;background:#fff;border:var(--line);border-radius:24px;padding:6px;box-shadow:0 5px 0 var(--ink)}
+  .bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;background:#fff;border:var(--line);border-radius:24px;padding:6px;box-shadow:0 5px 0 var(--ink)}
   .bottom button{border:0;background:none;border-radius:18px;padding:8px 2px;font-size:11px;font-weight:800;display:grid;justify-items:center;gap:1px;cursor:pointer}
   .bottom button span{font-size:21px;line-height:1.1}.bottom button.on{background:var(--orange)}
   .land{padding:max(14px,env(safe-area-inset-top)) 16px 40px}
@@ -262,7 +262,7 @@ h1,h2,h3,.logo{font-family:var(--head);font-weight:600;letter-spacing:-.3px}
   .seg button { padding:9px 7px; font-size:12px; }
   .bottom {
     left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom));
-    border-radius:20px; padding:5px; grid-template-columns:repeat(4,minmax(0,1fr));
+    border-radius:20px; padding:5px; grid-template-columns:repeat(5,minmax(0,1fr));
     box-shadow:0 3px 0 var(--ink);
   }
   .bottom button { min-width:0; padding:8px 1px; font-size:10px; }
@@ -684,9 +684,10 @@ function tabDash(u){
              : `<p>Lengkapi profil dulu supaya bisa mengambil job. Kelengkapan kamu ${p}%.</p><div class="bar-prog" style="margin-bottom:14px"><i style="width:${p}%"></i></div><button class="btn dark" data-act="tab" data-id="profil">Lengkapi Profil </button>`}
     </div></div>
     ${installEvt ? '<div class="install"><span> Pasang PLAPI di perangkat ini</span><button class="btn sm primary" data-act="pasang">Pasang</button></div>' : ''}
+    ${ok.some(a => a.materials?.length) ? '<button class="btn primary block" data-act="tab" data-id="saya" style="margin-bottom:18px">📂 Materi sudah tersedia, buka di sini</button>' : ''}
     ${panelReferral(u)}
-    <div class="stats"><div class="stat"><small>Job tersedia</small><strong>${open.length}</strong></div><div class="stat"><small>Job saya</small><strong>${mine.length}</strong></div>
-      <div class="stat"><small>Diterima</small><strong>${ok.length}</strong></div><div class="stat"><small>Total fee diterima</small><strong>${rp(total)}</strong></div></div>
+    <div class="stats"><div class="stat"><small>Job tersedia</small><strong>${open.length}</strong></div><div class="stat" data-act="tab" data-id="saya" style="cursor:pointer"><small>Job saya ›</small><strong>${mine.length}</strong></div>
+      <div class="stat" data-act="tab" data-id="saya" style="cursor:pointer"><small>Diterima ›</small><strong>${ok.length}</strong></div><div class="stat"><small>Fee job diterima</small><strong>${rp(total)}</strong></div></div>
     <div class="two"><div><div class="sectitle"><h2>Campaign terbaru</h2><button class="link" data-act="tab" data-id="job">Semua →</button></div>
         ${prog ? `<div class="jobs" style="grid-template-columns:1fr">${latest.map(j => jobCard(u,j)).join('') || '<div class="empty"><div class="em"></div><h3>Belum ada job</h3><p class="muted">Kami kabari lewat notifikasi begitu brand membuat campaign.</p></div>'}</div>`
                : '<div class="empty"><div class="em"></div><h3>Job terkunci</h3><p class="muted" style="margin-bottom:12px">Lengkapi profil untuk membuka job.</p><button class="btn primary" data-act="tab" data-id="profil">Isi Profil</button></div>'}</div>
@@ -775,7 +776,6 @@ const tiktokUser = link => { const m = String(link || '').match(/tiktok\.com\/@(
 function tabSaya(u){
   const mine = db.apps.filter(a => a.userId === u.id).sort((a,b) => b.at - a.at);
   return `<div class="pagehead"><div><h1>Job Saya</h1><p class="muted">Materi, laporan pengerjaan, dan status pembayaran.</p></div></div>
-    ${panelReferral(u)}
     ${mine.length ? `<div class="jobs">${mine.map(a => {
       const s = a.snap || {}, d = a.data || {}, mats = Array.isArray(a.materials) ? a.materials : [];
       const report = a.report || {};
@@ -794,12 +794,13 @@ function tabSaya(u){
       return `<article class="job"><div class="job-h"><div class="bav" style="background:${bavColor(s.brand)}">${esc(initial(s.brand))}</div><div class="t"><small>${esc(s.brand)}</small><h3>${esc(s.judul)}</h3></div></div>
         <div class="chips"><span class="chip">${esc(s.platform)}</span><span class="chip">${num(d.followers || 0)} followers</span>${d.gmv != null ? `<span class="chip sky">GMV ${rp(d.gmv)}</span>` : ''}${d.cart ? `<span class="chip">${esc(d.cart)}</span>` : ''}</div>
         <p class="small muted">Diambil ${jam(a.at)}${a.sync === 'pending' ? ' · menunggu terkirim ke server' : ''}</p>
-        <div class="job-f"><div class="fee">${rp(s.fee || 0)}</div>${statusChip(a)}</div>
+        <div class="job-f"><div class="fee">${rp(s.fee || 0)}</div>${a.status === 'diterima' && mats.length ? '<span class="chip">Diterima · materi tersedia</span>' : statusChip(a)}</div>
         <button class="btn sm" type="button" data-act="again" data-id="${esc(a.jobId)}">+ Daftar lagi pakai akun lain</button>
         ${a.status === 'diterima' ? `<div class="note"><b>${mats.length?'MATERI TERSEDIA ! Langsung gas upload yaa':'MATERI SEDANG DISIAPKAN'}</b><br>${mats.length?'Materi dari admin sudah tersedia. Buka materi sebelum mulai mengerjakan.':'Mohon ditunggu, materi sedang disiapkan brand! Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin nantinya.'}</div>${mats.length ? `<button class="btn primary block" type="button" data-act="toggleMaterials" data-id="${esc(a.id)}">📂 Ambil Materi (${mats.length})</button><div id="materials_${esc(a.id)}" hidden><h3 style="font-size:17px;margin-top:12px">MATERI CAMPAIGN</h3>${materialHTML}</div>${reportForm}` : ''}` : ''}
         ${a.status === 'report_approved' ? `<div class="note">Report disetujui admin. Fee ${rp(s.fee||0)} tercatat di saldo dengan status belum dibayar.</div>` : ''}
       </article>`;
-    }).join('')}</div>` : '<div class="empty"><div class="em"></div><h3>Belum ada job diambil</h3><p class="muted" style="margin:4px 0 14px">Yuk cari job yang cocok.</p><button class="btn primary" data-act="tab" data-id="job">Lihat Job Running</button></div>'}`;
+    }).join('')}</div>` : '<div class="empty"><div class="em"></div><h3>Belum ada job diambil</h3><p class="muted" style="margin:4px 0 14px">Yuk cari job yang cocok.</p><button class="btn primary" data-act="tab" data-id="job">Lihat Job Running</button></div>'}
+    ${panelReferral(u)}`;
 }
 /* ---------- portal ambil job ---------- */
 let again = null;
@@ -844,7 +845,7 @@ function panelView(u){
 
 /* ---------- shell ---------- */
 function tabGroup(){ return `<div class="pagehead"><div><h1>Grup PLAPI</h1><p class="muted">Gabung komunitas untuk menerima informasi dan update PLAPI.</p></div></div><div class="card"><h2>Komunitas PLAPI</h2><p class="muted">Tekan tombol di bawah untuk membuka tautan undangan grup WhatsApp PLAPI.</p><button class="btn primary" data-act="joinGroup">Gabung Grup PLAPI</button></div>`; }
-const TABS = [['dash','','Beranda'],['job','','Pilihan Job'],['group','','Grup PLAPI'],['profil','','Profil']];
+const TABS = [['dash','','Beranda'],['job','','Pilihan Job'],['saya','','Job Saya'],['group','','Grup PLAPI'],['profil','','Profil']];
 function shell(u){
   const j = portal && jobs.find(x => x.id === portal);
   const body = j ? portalView(u, j) : tab === 'dash' ? tabDash(u) : tab === 'profil' ? tabProfil(u) : tab === 'job' ? tabJob(u) : tab === 'group' ? tabGroup() : tabSaya(u);
@@ -1131,7 +1132,10 @@ async function refreshJobs(){
       if (r.ok){
         let ch = false;
         for (const x of await r.json()){
-          const a = db.apps.find(v => v.id === x.id);
+          let a = db.apps.find(v => v.id === x.id);
+          /* lamaran ada di server tapi belum ada di perangkat ini */
+          if (!a && x.snap){ a = {id:x.id, userId:sid, jobId:x.jobId, status:x.status, at:x.at, sync:'terkirim', snap:x.snap, data:x.data || {}}; db.apps.push(a); ch = true; }
+          if (a && a.userId !== sid){ a.userId = sid; ch = true; }
           if (a){ const before=JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited,fee:a.fee,wajibSs:a.wajibSs}); await syncExtendedApplication(x,a); if(before!==JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited,fee:a.fee,wajibSs:a.wajibSs})) ch=true; }
         }
         if (ch){ save(); renderAman(); }
