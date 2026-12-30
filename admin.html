@@ -462,7 +462,7 @@ function renderMembers(){
     ${p.akunTambahan?.length ? `<b>Akun tambahan</b><span>${akunLain(p)}</span>` : ''}
     <b>Keranjang kuning</b><span>TikTok: ${esc(p.tiktokCart || '-')} · IG: ${esc(p.igCart || '-')}</span>
     ${p.barter ? `<b>Barter</b><span>${esc(p.barter)}</span>` : ''}
-    <b>Lamaran</b><span>${mine.length} (diterima ${acc})</span></div>
+    <b>Kode referral</b><span>${esc(m.referralCode || '-')}</span><b>Pengguna kode</b><span>${Number(m.referralCount || 0)} anggota</span><b>Diajak oleh</b><span>${esc(m.referredByCode || '-')}</span><b>Lamaran</b><span>${mine.length} (diterima ${acc})</span></div>
     <div class="acts"><button class="btn sm p" data-mpw="${esc(m.id)}">Reset password</button><button class="btn sm bad" data-mdel="${esc(m.id)}">Hapus dari daftar</button></div></div>`;
   }).join('') : '<div class="card muted">Belum ada anggota. Anggota muncul setelah pengguna daftar atau membuka aplikasi versi terbaru.</div>';
 }
@@ -501,12 +501,12 @@ function seeJob(id, status){ jobF = id; $('#filter').value = status; renderApps(
 $('#filter').insertAdjacentHTML('beforeend', '<option value="selesai">Selesai</option>');
 $('#joblist').addEventListener('click', e => { const t = e.target; if (t.dataset.see) seeJob(t.dataset.see, t.dataset.done ? 'selesai' : ''); });
 function renderStats(){
-  const box = [['Job jalan', jobs.filter(j => j.aktif).length, 'job'], ['Pelamar', apps.length, 'pelamar'], ['Anggota', members.length, 'anggota'], ['Job selesai', apps.filter(isDone).length, 'selesai'], ['Menunggu bayaran', payouts.filter(p => p.status === 'diminta').length, 'bayar'], ['Menunggu review', apps.filter(a => a.status === 'dikirim').length, 'review']];
+  const box = [['Job jalan', jobs.filter(j => j.aktif).length, 'job'], ['Pengguna referral', members.filter(m => !!m.referredByCode).length, 'referral'], ['Anggota', members.length, 'anggota'], ['Job selesai', apps.filter(isDone).length, 'selesai'], ['Menunggu bayaran', payouts.filter(p => p.status === 'diminta').length, 'bayar'], ['Menunggu review', apps.filter(a => a.status === 'dikirim').length, 'review']];
   $('#stats').innerHTML = box.map(([n, v, k]) => `<button class="stat-card" data-stat="${k}"><span class="stat-top">${n}</span><span class="stat-value">${v}</span></button>`).join('');
   $('#jobfilter').innerHTML = '<option value="">Semua job</option>' + jobs.map(j => `<option value="${esc(j.id)}">${esc(j.judul)} · ${esc(j.brand)}</option>`).join('');
   $('#jobfilter').value = jobF;
 }
-$('#stats').onclick = e => { const k = e.target.closest('[data-stat]')?.dataset.stat; if (!k) return; if (k === 'review') seeJob('', 'dikirim'); else if (k === 'selesai' || k === 'pelamar') seeJob('', k === 'selesai' ? 'selesai' : ''); else goTab(k); };
+$('#stats').onclick = e => { const k = e.target.closest('[data-stat]')?.dataset.stat; if (!k) return; if (k === 'review') seeJob('', 'dikirim'); else if (k === 'selesai' || k === 'pelamar') seeJob('', k === 'selesai' ? 'selesai' : ''); else if (k === 'referral') goTab('anggota'); else goTab(k); };
 function unduh(name, rows){
   const q = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
   const a = document.createElement('a');
