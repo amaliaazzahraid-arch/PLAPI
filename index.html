@@ -343,6 +343,58 @@ body{background:var(--bg);background-image:none;color:var(--ink)}
 .admin-actions{display:flex;gap:8px;margin-top:14px}.admin-actions>*{flex:1}
 
 body:has(#px button) .page{padding-bottom:calc(260px + env(safe-area-inset-bottom,0px))!important}
+
+/* LANDING PAGE — visual referensi PLAPI */
+.landing-v2{max-width:1120px;padding:8px 22px 24px;background:transparent}
+.landing-v2 .land-top{padding:4px 4px 12px;gap:18px}
+.landing-v2 .logo{font-size:25px;text-decoration:none;gap:6px}
+.landing-v2 .logo svg{filter:drop-shadow(0 2px 3px #7955c833)}
+.landing-nav{margin-left:auto;margin-right:14px}
+.landing-nav a{font-size:13px;font-weight:800;text-decoration:none;color:#514765}
+.landing-v2 .auth-top-actions .btn{font-size:12px;padding:8px 15px;border-radius:10px;min-height:34px}
+.landing-hero{grid-template-columns:1.15fr .85fr;gap:20px;padding:28px 8px 26px;min-height:300px}
+.hero-kicker{display:inline-flex;background:#eee3ff;color:#7042b7;border-radius:30px;padding:5px 12px;font-size:11px;font-weight:900}
+.landing-hero h1{font-size:clamp(34px,4.1vw,52px);line-height:1.02;letter-spacing:-1.8px;margin:14px 0 12px;color:#21143a}
+.landing-hero h1 span{display:inline-block;color:#fff;background:linear-gradient(110deg,#812bd0,#a74be8);padding:3px 9px 6px;border-radius:9px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.landing-hero .lead{font-size:14px;line-height:1.45;font-weight:650;color:#625a70;margin:0 0 15px;max-width:460px}
+.hero-actions{display:flex;gap:9px;flex-wrap:wrap}.hero-actions .btn{font-size:12px;padding:9px 15px;border-radius:10px;min-height:36px}
+.hero-actions .outline{border:1px solid #8c55c8;color:#6c36a8;background:#fff;text-decoration:none}
+.hero-art{height:250px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#ead8ff 0%,#f4eaff 48%,transparent 72%)}
+.hero-art .mascot-big{width:240px;height:230px;margin:0;filter:drop-shadow(0 12px 10px #5a368522)}
+.hero-art .mascot{width:210px;height:210px;animation:bob 3.2s ease-in-out infinite}
+.float-icon{position:absolute;display:grid;place-items:center;background:#fff;border:1px solid #eee5f8;border-radius:13px;width:42px;height:42px;box-shadow:0 5px 16px #44215d12;font-weight:900;color:#8142c7}
+.float-check{left:9%;top:12%;font-size:22px}.float-rp{left:0;top:43%;border-radius:50%;width:40px;height:40px;color:#c58a24}.float-up{right:6%;top:21%;font-size:23px}.float-gift{right:8%;bottom:12%;font-size:21px}
+.landing-features{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.landing-features .step{border:1px solid #eee8f5;border-radius:17px;padding:15px 12px;background:rgba(255,255,255,.92)!important;text-align:center;box-shadow:0 5px 18px #4b2b6d0b;min-height:110px}
+.landing-features .step i{display:block;font-size:26px;line-height:1.25}.landing-features .step h3{font-size:14px;line-height:1.12;margin:4px 0 5px}.landing-features .step p{font-size:11px;line-height:1.3;color:#82798e}
+.landing-banner{display:flex;align-items:center;gap:18px;position:relative;overflow:hidden;background:linear-gradient(105deg,#a43be0,#6b19b6 72%,#8d2bd0);color:#fff;border-radius:18px;padding:13px 32px;margin:0 0 14px;min-height:76px;box-shadow:0 7px 18px #7c2bb52a}
+.landing-banner:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #ffffff20;border-radius:50%;right:35px;top:-65px;box-shadow:0 0 0 22px #ffffff08,0 0 0 45px #ffffff06}
+.banner-bag{font-size:37px;z-index:1}.landing-banner div{z-index:1}.landing-banner small{font-size:8px;letter-spacing:1.2px;font-weight:900}.landing-banner h2{font-size:21px;line-height:1.08;color:white}.landing-banner h2 b{color:#ffe45d}.banner-star{margin-left:auto;color:#ffe45d;font-size:24px;z-index:1}
+.landing-auth{background:rgba(255,255,255,.94);border:1px solid #ebe5f2;border-radius:19px;padding:18px 20px;box-shadow:0 6px 20px #44215d0b}
+.landing-auth .card{padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
+.landing-auth .card h2{font-size:19px!important;line-height:1.25}.landing-auth .card>p{font-size:11px;margin-top:2px}
+.landing-auth .tabs2{display:flex;width:150px;padding:3px;margin:10px 0 12px;border:0;border-radius:9px;background:#f0eafa;gap:2px}
+.landing-auth .tabs2 button{flex:1;padding:6px 10px;font-size:11px;border-radius:7px;color:#6a5b7d}.landing-auth .tabs2 button.on{background:#762ac8;color:#fff}
+.landing-auth .field{margin-bottom:9px}.landing-auth .field>label{font-size:10px;margin-bottom:3px}
+.landing-auth .field input{border:1px solid #ded7e8!important;border-radius:9px!important;padding:9px 11px!important;font-size:13px!important;min-height:34px}
+.landing-auth .password-wrap input{padding-right:70px!important}.landing-auth .password-toggle{font-size:9px;padding:5px 8px;background:#f2edfa}
+.landing-auth .field .link{font-size:10px}.landing-auth .btn.block{border:0;border-radius:9px;background:linear-gradient(100deg,#9a4be5,#7028c8);padding:9px 14px;min-height:36px;font-size:11px;box-shadow:none}
+.landing-auth .auth-note{font-size:10px;margin-top:9px}.landing-auth .auth-note .link{font-size:10px;color:#6d27b9}
+.landing-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eae4f0;margin-top:12px;padding:10px 2px 0;color:#786e86;font-size:10px}
+.landing-footer span{display:flex;align-items:center;gap:4px;font-weight:900;color:#513675}.landing-footer svg{width:20px;height:20px}
+@media(max-width:760px){
+ .landing-v2{padding:8px 16px 22px}.landing-v2 .land-top{padding-bottom:8px}.landing-nav{display:none}
+ .landing-hero{display:grid;grid-template-columns:1fr .75fr;gap:4px;padding:20px 0 18px;min-height:0;align-items:center}
+ .landing-hero h1{font-size:clamp(25px,6.1vw,38px);letter-spacing:-1.1px;margin:10px 0}.landing-hero .lead{font-size:11px;margin-bottom:10px}
+ .hero-kicker{font-size:8px;padding:4px 8px}.hero-actions{gap:5px}.hero-actions .btn{font-size:9px;padding:7px 9px;min-height:29px}
+ .hero-art{height:165px}.hero-art .mascot-big{width:160px;height:160px}.hero-art .mascot{width:145px;height:145px}
+ .float-icon{width:30px;height:30px;border-radius:9px;font-size:15px}.float-rp{width:29px;height:29px;font-size:12px}
+ .landing-features{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.landing-features .step{padding:10px 5px;min-height:92px;border-radius:13px}.landing-features .step i{font-size:20px}.landing-features .step h3{font-size:10px}.landing-features .step p{font-size:8px}
+ .landing-banner{padding:10px 16px;min-height:64px;gap:12px;border-radius:15px}.banner-bag{font-size:29px}.landing-banner h2{font-size:17px}.landing-banner small{font-size:7px}
+ .landing-auth{padding:15px 16px;border-radius:16px}.landing-auth .card h2{font-size:16px!important}.landing-auth .field{margin-bottom:7px}
+}
+@media(max-width:420px){.landing-hero{grid-template-columns:1fr .68fr}.landing-hero h1{font-size:25px}.hero-art .mascot{width:125px;height:125px}.hero-art{height:145px}.landing-features .step p{font-size:7.5px}}
+
 </style>
 </head>
 <body>
@@ -568,19 +620,39 @@ function panelReferral(u){
   const tx = [...fees.filter(a => a.fee.paidAt).map(a => ({jumlah:a.fee.amount, keterangan:`JOB ${a.fee.judul}${a.snap?.brand ? ' - ' + a.snap.brand : ''}`, at:a.fee.paidAt, status:'sudah ditransfer'})), ...lokal].sort((a,b) => b.at - a.at);
   const saldo = lokal.reduce((n,t) => n + Number(t.jumlah || 0), 0) + fees.filter(a => !a.fee.paidAt).reduce((n,a) => n + a.fee.amount, 0);
   return `<div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:8px">+ ANGGOTA · Referral</h2>
-    <p class="muted small">Bagikan kode referral. Bonus Rp50 diberikan satu kali saat anggota baru melengkapi profil, dan Rp500 setiap report job anggota disetujui admin.</p>
+    <p class="muted small">Bagikan kode referral. Kamu mendapat bonus Rp50 setelah anggota yang kamu ajak menyelesaikan job pertamanya, ditambah Rp500 untuk setiap job referral yang report-nya disetujui admin. Anggota baru mendapat Rp10 setelah profil lengkap.</p>
     <div class="field" style="margin:12px 0 8px"><label>Kode referral kamu</label><input type="text" readonly value="${esc(code)}"></div>
     ${u.referralCode ? `<button class="btn sm" type="button" data-act="copyReferral">Salin kode</button>` : '<span class="chip orange">Lengkapi profil 100% untuk mendapatkan kode</span>'}
-    <div class="kv"><div><span>Saldo</span><b>${rp(saldo)}</b></div><div><span>Total transaksi</span><b>${tx.length}</b></div></div>
+    <div class="kv"><div><span>Saldo</span><b>${rp(saldo)}</b></div><div><span>Total transaksi</span><b>${tx.length}</b></div><div><span>Anggota dari referral</span><b>${db.users.filter(x => String(x.referredByCode || '').toUpperCase() === String(u.referralCode || '').toUpperCase() && u.referralCode).length}</b></div></div>
     <h3 style="font-size:16px;margin:8px 0">Riwayat saldo</h3>
     ${tx.length ? tx.slice(0,12).map(x=>`<div class="check"><span><b>${x.jumlah>=0?'+':''}${rp(x.jumlah)}</b> · ${esc(x.keterangan)}<br><small class="muted">${jam(x.at)} · ${esc(x.status || 'belum dibayar')}</small></span></div>`).join('') : '<p class="muted small">Belum ada transaksi.</p>'}
+    <div style="border-top:2px dashed #d9d4ea;margin-top:16px;padding-top:14px">
+      <h3 style="font-size:17px;margin-bottom:5px">Rekening pencairan</h3><p class="muted small">Simpan rekening DANA atau bank agar admin dapat mengirim saldo kamu.</p>
+      <form data-form="walletSave" style="margin-top:12px">
+        <div class="field"><label>DANA · Nomor HP</label><input name="danaNomor" inputmode="numeric" placeholder="08xxxxxxxxxx"></div>
+        <div class="field"><label>Nama pemilik DANA</label><input name="danaNama" placeholder="Nama sesuai akun DANA"></div>
+        <div class="field"><label>Bank 1</label><input name="bank0Bank" placeholder="Contoh: BCA"></div>
+        <div class="field"><label>Nomor rekening bank 1</label><input name="bank0Nomor" inputmode="numeric" placeholder="Nomor rekening"></div>
+        <div class="field"><label>Nama pemilik rekening bank 1</label><input name="bank0Nama" placeholder="Nama sesuai rekening"></div>
+        <div class="field"><label>Bank 2 (opsional)</label><input name="bank1Bank" placeholder="Contoh: BRI"></div>
+        <div class="field"><label>Nomor rekening bank 2</label><input name="bank1Nomor" inputmode="numeric" placeholder="Nomor rekening"></div>
+        <div class="field"><label>Nama pemilik rekening bank 2</label><input name="bank1Nama" placeholder="Nama sesuai rekening"></div>
+        <button class="btn sm primary" type="submit">Simpan rekening</button>
+      </form>
+      <form data-form="walletWithdraw" style="margin-top:16px">
+        <div class="field"><label>Metode pencairan</label><select name="method"><option value="dana">DANA</option><option value="bank0">Bank 1</option><option value="bank1">Bank 2</option></select></div>
+        <button class="btn block" type="submit">Ajukan pencairan saldo</button>
+        <p class="hint">Permintaan akan masuk ke admin untuk diproses. Saldo dipotong saat permintaan dibuat.</p>
+      </form>
+      <div id="walletStatus" class="muted small" style="margin-top:8px"></div>
+    </div>
   </div>`;
 }
 
 
 /* ================= JOB ================= */
-const untukUser = (u, j) => j.untuk === 'semua' ? true : j.untuk === 'creator' ? isCreator(u) : isBuzzer(u);
-const myJobs = u => jobs.filter(j => untukUser(u, j));
+const untukUser = (u, j) => true; // semua anggota dapat melihat seluruh job; validasi profil tetap wajib sebelum mengambil job
+const myJobs = u => [...jobs];
 const appOf = (u, id) => db.apps.find(a => a.userId === u.id && a.jobId === id);
 
 /* ================= NOTIFIKASI ================= */
@@ -659,19 +731,27 @@ function adminOverlay(){
 }
 
 function landing(){
-  return `<div class="land"><div class="land-top"><div class="logo">${mascot(40)}PL<b>API</b></div>
-      <div class="auth-top-actions"><button class="btn sm sky" data-act="mode" data-id="daftar">Daftar</button><button class="btn sm primary" data-act="mode" data-id="masuk">Masuk</button></div></div>
-    <section class="hero2"><div>
-      <h1>Bantu brand, <span>dan dapatkan cuan!</span></h1>
-      <p class="lead">Jangan cuma scroll, sekarang waktunya cuan dari aktivitasmu! PLAPI adalah platform kolaborasi brand dan creator dengan peluang mulai dari sample gratis, campaign berbayar, hingga job simpel berkomisi.</p>
-      <div class="steps feature-grid">
-        <div class="step"><h3>FREE SAMPLE</h3><p>Coba produk gratis, buat konten sesuai brief, dan raih peluang komisi.</p></div>
-        <div class="step"><h3>PAID CAMPAIGN</h3><p>Buat konten sesuai brief dan dapatkan bayaran dari brand.</p></div>
-        <div class="step"><h3>JOB RECEH, CUAN NYATA!</h3><p>Ambil job simpel seperti like, komentar, dan engagement.</p></div>
-        <div class="step"><h3>RTP KERANJANG KUNING</h3><p>Bantu exposure dan penjualan lewat aktivitas yang mengikuti aturan platform.</p></div>
-      </div>
-    </div>
-    <div><div class="mascot-big">${mascot(130)}</div>${authCard()}</div></section></div>${adminLock()}${adminOverlay()}`;
+  return `<div class="land landing-v2">
+    <header class="land-top"><a class="logo" href="#top" aria-label="PLAPI">${mascot(34)}<span>PL<b>API</b></span></a>
+      <nav class="landing-nav"><a href="#keunggulan">Keunggulan</a></nav>
+      <div class="auth-top-actions"><button class="btn sm sky" data-act="mode" data-id="masuk">Masuk</button><button class="btn sm primary" data-act="mode" data-id="daftar">Daftar Gratis</button></div>
+    </header>
+    <section class="hero2 landing-hero" id="top"><div class="hero-copy">
+      <span class="hero-kicker">✦ Platform Kolaborasi Brand &amp; Creator</span>
+      <h1>Kolaborasi Brand,<br>Tumbuh Bersama,<br><span>Raih Cuan Lebih Besar!</span></h1>
+      <p class="lead">Mulai dari sample gratis, campaign berbayar, hingga kesempatan kerja sama eksklusif bersama brand favorit.</p>
+      <div class="hero-actions"><button class="btn primary" data-act="mode" data-id="daftar">Daftar Gratis →</button><a class="btn outline" href="#keunggulan">✧ Lihat Keunggulan</a></div>
+    </div><div class="hero-art"><div class="mascot-big">${mascot(210)}</div><span class="float-icon float-check">☑</span><span class="float-icon float-rp">Rp</span><span class="float-icon float-up">↗</span><span class="float-icon float-gift">🎁</span></div></section>
+    <section class="feature-grid landing-features" id="keunggulan">
+      <article class="step"><i>🎁</i><h3>Free Sample</h3><p>Coba produk gratis dari brand ternama.</p></article>
+      <article class="step"><i>💸</i><h3>Paid Campaign</h3><p>Buat konten dan dapatkan bayaran menarik.</p></article>
+      <article class="step"><i>💼</i><h3>Job Receh,<br>Cuan Nyata!</h3><p>Ambil job simpel seperti like, komentar, dan engagement.</p></article>
+      <article class="step"><i>🛒</i><h3>RTP Keranjang Kuning</h3><p>Bantu penjualan lewat keranjang kuning di platform.</p></article>
+    </section>
+    <section class="landing-banner"><span class="banner-bag">👛</span><div><small>SETIAP LANGKAH PUNYA NILAI</small><h2>Selesai Job,<br><b>Saldo Langsung Masuk!</b></h2></div><span class="banner-star">✦</span></section>
+    <section class="landing-auth" id="auth">${authCard()}</section>
+    <footer class="landing-footer"><span>${mascot(20)} PLAPI</span><small>Platform Kolaborasi Brand &amp; Creator</small></footer>
+  </div>${adminLock()}${adminOverlay()}`;
 }
 
 /* ---------- komponen job ---------- */
@@ -680,7 +760,7 @@ function jobCard(u, j, lihatSaja){
   let aksi;
   if (a) aksi = statusChip(a);
   else if (s.ended) aksi = '<span class="chip">Ditutup</span>';
-  else aksi = `<button class="btn primary sm" data-act="ambil" data-id="${esc(j.id)}">Ambil Job</button>`;
+  else aksi = `<button class="btn primary sm" data-act="ambil" data-id="${esc(j.id)}">${lengkap(u) ? 'Ambil Job' : 'Lengkapi Profil'}</button>`;
   return `<article class="job ${isNew?'new':''}"><div class="job-h"><div class="bav" style="background:${bavColor(j.brand)}">${esc(initial(j.brand))}</div>
       <div class="t"><small>${j.sumber === 'admin' ? ' Job dari admin' : ' Dari brand'} · ${esc(j.brand)}</small><h3>${esc(j.judul)}</h3></div></div>
     <div class="chips"><span class="chip ${j.platform==='TikTok'?'dark':'lilac'}">${j.platform==='TikTok'?'':''} ${j.platform}</span><span class="chip ${j.untuk==='creator'?'sky':'orange'}">${TIPE[j.untuk]?.ikon || ''} ${TIPE[j.untuk]?.nama || 'Creator & Buzzer'}</span><span class="chip">${esc(j.kategori)}</span>${j.barter?'<span class="chip lilac"> Barter</span>':''}${j.minFollowers?`<span class="chip">Min. ${num(j.minFollowers)} followers</span>`:''}</div>
@@ -754,8 +834,7 @@ function tabProfil(u){
 /* ---------- tab: job running ---------- */
 function tabJob(u){
   if (!myJobs(u).length) return `<div class="pagehead"><h1>Pilihan Job</h1></div><div class="empty"><h3>Belum tersedia</h3><p class="muted">Pilihan job belum tersedia karena admin belum menginput job. Silakan cek kembali nanti.</p></div>`;
-  if (!lengkap(u)) return `<div class="pagehead"><h1>Job Running </h1></div><div class="empty"><div class="em"></div><h3>Lengkapi profil dulu ya</h3><p class="muted" style="margin:4px 0 14px">Brand butuh data kamu sebelum job bisa diambil. Kelengkapan: ${persen(u)}%.</p><button class="btn primary" data-act="tab" data-id="profil">Isi Profil</button></div>`;
-  return `<div class="pagehead"><div><h1>Job Running </h1><div class="muted">Campaign yang sedang buka untuk ${TIPE[u.tipe].nama}</div></div></div>
+  return `<div class="pagehead"><div><h1>Job Running </h1><div class="muted">Semua campaign dapat dilihat. ${lengkap(u) ? 'Profil lengkap, kamu bisa mengambil job.' : `Lengkapi profil (${persen(u)}%) untuk mengambil job.`}</div></div></div>
     ${Source.isDemo() ? '<div class="note">Ini job <b>contoh</b> untuk tampilan. Job asli muncul setelah PLAPI tersambung ke aplikasi brand.</div>' : ''}
     <div class="filters"><div class="field"><input id="q" type="search" placeholder=" Cari job atau brand…" value="${esc(F.q)}" aria-label="Cari"></div>
       <div class="seg">${['','TikTok','Instagram','Shopee','Facebook','YouTube','Threads'].map(k => [k, k || 'Semua']).map(([k,l]) => `<button class="${F.plat===k?'on':''}" data-act="plat" data-id="${k}">${l}</button>`).join('')}</div>
@@ -875,12 +954,29 @@ function shell(u){
     <nav class="bottom" aria-label="Menu">${TABS.map(([k,i,l]) => `<button class="${tab===k&&!portal?'on':''}" data-act="tab" data-id="${k}"><span>${i}</span>${l.replace('Job Running','Job')}</button>`).join('')}</nav>
     ${panel ? panelView(u) : ''}${adminLock()}${adminOverlay()}`;
 }
+async function refreshWalletPanel(u){
+  const status = document.getElementById('walletStatus');
+  if (Source.isDemo()) { if(status) status.textContent = 'Mode demo: rekening hanya dapat disimpan setelah backend PLAPI tersambung.'; return; }
+  let key = ''; try { key = localStorage.getItem('plapi.kunci.' + u.id) || ''; } catch {}
+  if (key.length < 20) { if(status) status.textContent = 'Silakan keluar lalu masuk kembali untuk mengaktifkan pengelolaan saldo.'; return; }
+  try {
+    const r = await fetch(apiBase() + '/wallet', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({userId:u.id,key})});
+    const d = await r.json(); if(!r.ok) throw new Error(d.error || 'Saldo belum dapat dimuat');
+    const set = (n,v) => { const el=document.querySelector(`[data-form="walletSave"] [name="${n}"]`); if(el && !el.value) el.value=v||''; };
+    set('danaNomor',d.dana?.nomor); set('danaNama',d.dana?.nama);
+    set('bank0Bank',d.banks?.[0]?.bank); set('bank0Nomor',d.banks?.[0]?.nomor); set('bank0Nama',d.banks?.[0]?.nama);
+    set('bank1Bank',d.banks?.[1]?.bank); set('bank1Nomor',d.banks?.[1]?.nomor); set('bank1Nama',d.banks?.[1]?.nama);
+    const b = document.getElementById('walletStatus'); if(b) b.textContent = `Saldo server: ${rp(d.saldo)} · Riwayat pencairan: ${(d.riwayat||[]).length}`;
+  } catch(e) { if(status) status.textContent = e.message; }
+}
+
 /* Dipakai pembaruan otomatis: jangan gambar ulang saat pengguna sedang mengisi form. */
 function renderAman(){ if (!document.querySelector('main form[data-dirty]')) render(); }
 function render(){
   const u = me();
   $('#root').innerHTML = u ? shell(u) : landing();
   if (u && panel){ (u.notifs || []).forEach(n => n.read = true); save(); }
+  if (u && tab === 'dash') refreshWalletPanel(u);
 }
 
 /* ================= AKSI ================= */
@@ -1051,12 +1147,12 @@ document.addEventListener('submit', async e => {
       let code = buatKodeReferral(u), base = code, n = 2;
       while (db.users.some(x => x.id !== u.id && x.referralCode === code)) code = base + n++;
       u.referralCode = code;
-      if (u.referredByCode && !u.referralProfileBonusPaid) {
-        const inviter = cariPemilikReferral(u.referredByCode, u.id);
-        if (inviter) { catatSaldo(inviter, 50, `Bonus referral profil anggota ${u.nama}`, `ref-profile-${u.id}`); u.referralProfileBonusPaid = true; }
-      }
     }
-    save(); tab = 'dash'; render(); scrollTo(0,0); toast(' Profil tersimpan! Kode referral kamu sudah tersedia. Job sudah terbuka.'); syncMember();
+    if (lengkap(u) && !u.profileBonusPaid) {
+      catatSaldo(u, 10, 'Bonus melengkapi profil PLAPI', `profile-${u.id}`);
+      u.profileBonusPaid = true;
+    }
+    save(); tab = 'dash'; render(); scrollTo(0,0); toast(' Profil tersimpan! Bonus Rp10 masuk ke saldo. Job sudah terbuka.'); syncMember();
   } else if (kind === 'ambil'){
     const j = jobs.find(x => x.id === e.target.dataset.id); if (!j || !u) return;
     if (appOf(u, j.id) && again !== j.id) return; if (sisa(j.deadline).ended) return err('Job ini sudah ditutup.');
@@ -1078,9 +1174,30 @@ document.addEventListener('submit', async e => {
     toast('Pendaftaran terkirim! Mohon ditunggu, materi sedang disiapkan brand. Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin.');
     try { if (await Source.submit(app)) app.sync = 'terkirim'; } catch {} save();
     setTimeout(() => { delete app.justSent; save(); }, 0);
+  } else if (kind === 'walletSave') {
+    if (Source.isDemo()) return toast('Backend PLAPI belum tersambung.');
+    const key = localStorage.getItem('plapi.kunci.' + u.id) || '';
+    if (key.length < 20) return toast('Silakan login ulang untuk mengelola rekening.');
+    const body = {userId:u.id,key,
+      dana:{bank:'DANA',nomor:f.danaNomor||'',nama:f.danaNama||''},
+      banks:[{bank:f.bank0Bank||'',nomor:f.bank0Nomor||'',nama:f.bank0Nama||''},{bank:f.bank1Bank||'',nomor:f.bank1Nomor||'',nama:f.bank1Nama||''}]};
+    try {
+      const r = await fetch(apiBase()+'/wallet/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}), d=await r.json();
+      if(!r.ok) throw new Error(d.error||'Gagal menyimpan rekening');
+      toast('Rekening pencairan berhasil disimpan.');
+    } catch(e) { toast(e.message); }
+  } else if (kind === 'walletWithdraw') {
+    if (Source.isDemo()) return toast('Backend PLAPI belum tersambung.');
+    const key = localStorage.getItem('plapi.kunci.' + u.id) || '';
+    if (key.length < 20) return toast('Silakan login ulang untuk mengelola saldo.');
+    if (!confirm('Ajukan pencairan seluruh saldo yang tersedia?')) return;
+    try {
+      const r = await fetch(apiBase()+'/wallet/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:u.id,key,method:f.method})}), d=await r.json();
+      if(!r.ok) throw new Error(d.error||'Gagal mengajukan pencairan');
+      toast('Permintaan pencairan terkirim ke admin.'); refreshWalletPanel(u);
+    } catch(e) { toast(e.message); }
   }
 });
-
 
 /* Form report dan sinkronisasi status transaksi. */
 document.addEventListener('submit', async e => {
@@ -1121,7 +1238,12 @@ async function syncExtendedApplication(x,a){
     const owner=db.users.find(u=>u.id===a.userId);
     if(owner){catatSaldo(owner,Number(a.snap?.fee||0),`Job ${a.snap?.judul||''}`,`job-fee-${a.id}`);a.creatorFeeCredited=true;}
     const member=db.users.find(u=>u.id===a.userId), referrer=member?.referredByCode?cariPemilikReferral(member.referredByCode,member.id):null;
-    if(referrer && !a.referralJobBonusPaid){catatSaldo(referrer,500,`${member.nama||member.profil?.nama||'Anggota'} sudah menyelesaikan JOB`, `ref-job-${a.id}`);a.referralJobBonusPaid=true;}
+    if(referrer && !a.referralFirstBonusPaid){
+      const alreadyFirst=db.apps.some(x=>x.id!==a.id && x.userId===member.id && x.status==='report_approved');
+      if(!alreadyFirst) catatSaldo(referrer,50,`${member.nama||member.profil?.nama||'Anggota'} menyelesaikan job pertama`, `ref-first-${member.id}`);
+      a.referralFirstBonusPaid=true;
+    }
+    if(referrer && !a.referralJobBonusPaid){catatSaldo(referrer,500,`${member.nama||member.profil?.nama||'Anggota'} menyelesaikan JOB`, `ref-job-${a.id}`);a.referralJobBonusPaid=true;}
   }
   if(x.status==='paid'){
     const owner=db.users.find(u=>u.id===a.userId);
