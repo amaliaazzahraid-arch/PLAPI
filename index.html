@@ -1,1305 +1,699 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PLAPI — Aplikasi Mobile</title>
-<meta name="description" content="PLAPI: platform creator dan buzzer Indonesia untuk mendapat job dari brand, lengkap dengan notifikasi campaign baru.">
-<meta name="theme-color" content="#8054d8">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<style>
-@font-face{font-family:'Fredoka';src:url(fredoka.woff2) format('woff2');font-weight:300 700;font-display:swap}
-@font-face{font-family:'Nunito';src:url(nunito.woff2) format('woff2');font-weight:200 1000;font-display:swap}
-:root{
-  --orange:#8054d8;--orange-s:#eee7ff;--ink:#29223a;--sky:#f1edff;--sky-d:#a88be8;--lilac:#e8ddff;--lilac-d:#a98af0;--white:#fff;
-  --bg:#fcfaff;--muted:#716b80;--ok:#1f9d6b;--bad:#d6382f;
-  --r:22px;--line:2px solid var(--ink);
-  --head:'Fredoka','Nunito',ui-rounded,'Segoe UI',system-ui,sans-serif;--body:'Nunito','Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+/* PLAPI Worker — job, lamaran, anggota, admin (Cloudflare Workers + D1)
+   Binding : DB (D1)
+   Secrets : ADMIN_USER, ADMIN_PASS, TOKEN_SECRET, RESEND_API_KEY (OTP)
+   Opsional: ALLOWED_ORIGIN (tambahan; github.io dan plapi.my.id sudah diizinkan) */
+
+const DEFAULT_ORIGIN = 'https://amaliaazzahraid-arch.github.io';
+const enc = new TextEncoder();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function corsHeaders(env, req) {
+  const origin = req.headers.get('Origin');
+  const allow = [env.ALLOWED_ORIGIN, DEFAULT_ORIGIN, 'https://plapi.my.id', 'https://www.plapi.my.id'];
+  const h = { 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400' };
+  if (origin && allow.includes(origin)) h['Access-Control-Allow-Origin'] = origin;
+  return h;
 }
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{scroll-behavior:smooth}
-body{font-family:var(--body);color:var(--ink);background:var(--bg);background-image:radial-gradient(#eee8fa 1px,transparent 1.2px);background-size:24px 24px;min-height:100vh;font-size:15px;line-height:1.5}
-button,input,select,textarea{font:inherit;color:inherit}
-[hidden]{display:none!important}
-h1,h2,h3,.logo{font-family:var(--head);font-weight:600;letter-spacing:-.3px}
-.muted{color:var(--muted)}.small{font-size:12.5px}
-:focus-visible{outline:3px solid var(--sky-d);outline-offset:2px}
+const json = (d, status = 200) => new Response(JSON.stringify(d), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-/* tombol */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border:var(--line);border-radius:14px;background:#fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 4px 0 var(--ink);transition:transform .1s,box-shadow .1s;text-decoration:none;color:var(--ink)}
-.btn:hover{transform:translateY(-1px);box-shadow:0 5px 0 var(--ink)}
-.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:0 4px 0 var(--ink)}
-.btn.primary{background:var(--orange);color:#fff}.btn.sky{background:var(--sky)}.btn.lilac{background:var(--lilac)}.btn.dark{background:var(--ink);color:#fff}
-.btn.sm{padding:8px 14px;font-size:13.5px;border-radius:12px;box-shadow:0 3px 0 var(--ink)}
-.btn.block{width:100%}
-.link{background:none;border:0;font-weight:800;text-decoration:underline;cursor:pointer;color:var(--ink)}
-
-/* kartu & chip */
-.card{background:#fff;border:var(--line);border-radius:var(--r);padding:22px;box-shadow:5px 5px 0 var(--ink)}
-.card.flat{box-shadow:none}
-.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;white-space:nowrap}
-.chip.sky{background:var(--sky)}.chip.lilac{background:var(--lilac)}.chip.orange{background:var(--orange-s)}.chip.dark{background:var(--ink);color:#fff}
-.chip.ok{background:#d9f5e8}.chip.bad{background:#ffe0dd}
-.error{background:#ffe0dd;border:1.5px solid var(--bad);color:#8f1d16;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:14px}
-.note{background:var(--sky);border:1.5px dashed var(--ink);border-radius:14px;padding:11px 14px;font-size:13.5px;margin-bottom:16px}
-
-/* form */
-.field{margin-bottom:16px}
-.field>label,.lbl{display:block;font-weight:800;font-size:14px;margin-bottom:6px}
-.field input[type=text],.field input[type=email],.field input[type=password],.field input[type=tel],.field input[type=url],.field input[type=number],.field input[type=search],.field select,.field textarea{width:100%;border:var(--line);border-radius:14px;padding:12px 14px;font-size:16px;background:#fff;font-weight:600}
-.field input:focus,.field select:focus{outline:0;box-shadow:0 0 0 4px var(--sky)}
-.field input[readonly]{background:var(--lilac)}
-.hint{font-size:12.5px;color:var(--muted);margin-top:6px}
-.pills{display:flex;gap:8px;flex-wrap:wrap}
-.pill{position:relative;flex:1;min-width:90px}
-.pill input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
-.pill span{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 14px;border:var(--line);border-radius:999px;background:#fff;font-weight:800;text-align:center}
-.pill input:checked+span{background:var(--orange)}
-.pill input:focus-visible+span{outline:3px solid var(--sky-d);outline-offset:2px}
-.pills.off{opacity:.4;pointer-events:none}
-.typegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
-.typecard{position:relative}.typecard input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
-.typecard div{display:flex;gap:12px;align-items:center;border:var(--line);border-radius:16px;padding:12px 14px;background:#fff;transition:.12s}
-.typecard b{display:block;font-family:var(--head);font-weight:600;font-size:16px}.typecard small{color:var(--muted);font-size:12.5px}
-.typecard em{font-style:normal;font-size:26px}
-.typecard:nth-child(1) div{background:#fff4c7;border-color:#e7bd35}.typecard:nth-child(2) div{background:#dceeff;border-color:#5aa3e8}.typecard:nth-child(3) div{background:#eee5ff;border-color:#9a75df}.typecard input:checked+div{outline:3px solid #7955c8;box-shadow:none;transform:none}
-.typecard input:focus-visible+div{outline:3px solid var(--sky-d);outline-offset:2px}
-.agree{display:flex;gap:12px;align-items:flex-start;border:var(--line);border-radius:16px;padding:14px;background:var(--lilac);cursor:pointer;font-weight:700}
-.agree input{width:22px;height:22px;accent-color:var(--orange);flex:none;margin-top:2px}
-
-.password-wrap{position:relative}
-.password-wrap input{padding-right:105px!important}
-.password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:#f1edff;color:#6842b4;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer}
-.auth-note{margin-top:12px;text-align:center;font-size:12.5px;color:var(--muted)}
-/* pratinjau sosmed */
-.pv{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:16px;background:var(--sky)}
-.pv.shopee{background:var(--orange-s)}.pv.instagram{background:var(--lilac)}
-.pv .av{width:42px;height:42px;border-radius:50%;border:var(--line);background:#fff;display:grid;place-items:center;font-family:var(--head);font-weight:600;font-size:18px;flex:none}
-.pv b{display:block;font-size:14.5px;overflow-wrap:anywhere}.pv small{color:var(--muted);font-size:12px}
-.pv .go{margin-left:auto;flex:none}
-.pv.bad{background:#ffe0dd;border-color:var(--bad)}
-
-/* landing */
-.land{max-width:1120px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 22px 60px}
-.land-top{display:flex;align-items:center;justify-content:space-between;padding:6px 0 18px}
-.logo{display:flex;align-items:center;gap:8px;font-size:27px}.logo b{color:var(--orange);font-weight:700}
-.hero2{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center;padding:20px 0 34px}
-.hero2 h1{font-size:clamp(36px,5.4vw,60px);line-height:1.05;margin:18px 0 14px}
-.hero2 h1 span{background:linear-gradient(transparent 62%,var(--orange) 62% 92%,transparent 92%)}
-.hero2 .lead{font-size:17px;color:var(--muted);max-width:480px;margin-bottom:22px;font-weight:600}
-.stickers{display:flex;gap:8px;flex-wrap:wrap}
-.mascot-big{position:relative;display:grid;place-items:center;margin:0 auto 18px;width:150px}
-.mascot{animation:bob 3.2s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-6px) rotate(-2deg)}}
-@media(prefers-reduced-motion:reduce){.mascot{animation:none}*{scroll-behavior:auto!important}}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:10px}
-.step{border:var(--line);border-radius:20px;padding:18px;background:#fff}
-.step:nth-child(1){background:var(--sky)}.step:nth-child(2){background:var(--lilac)}.step:nth-child(3){background:var(--orange-s)}
-.step i{font-style:normal;font-family:var(--head);font-size:30px;font-weight:700}
-.step h3{font-size:18px;margin:2px 0 4px}.step p{font-size:14px;color:#46435a}
-.tabs2{display:grid;grid-template-columns:1fr 1fr;background:var(--lilac);border:var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
-.tabs2 button{border:0;background:none;border-radius:999px;padding:10px;font-weight:800;cursor:pointer;font-size:15px}
-.tabs2 button.on{background:var(--ink);color:#fff}
-
-/* app shell */
-.bar{position:sticky;top:0;z-index:20;background:rgba(255,253,251,.92);backdrop-filter:blur(12px);border-bottom:var(--line)}
-.bar-in{max-width:1120px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 22px;padding-top:max(10px,env(safe-area-inset-top))}
-.tabsnav{display:flex;gap:6px;margin:0 auto}
-.tabsnav button{border:var(--line);border-color:transparent;background:none;border-radius:999px;padding:8px 16px;font-weight:800;cursor:pointer;font-size:14.5px}
-.tabsnav button:hover{background:var(--lilac)}.tabsnav button.on{background:var(--orange);border-color:var(--ink)}
-.bar-r{display:flex;gap:10px;align-items:center;margin-left:auto}
-.iconbtn{position:relative;width:44px;height:44px;border:var(--line);border-radius:14px;background:var(--sky);cursor:pointer;font-size:20px;box-shadow:0 3px 0 var(--ink)}
-.iconbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
-.badge{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;border-radius:99px;background:var(--orange);border:var(--line);font:800 12px/18px var(--body);font-style:normal;padding:0 5px;text-align:center}
-.page{max-width:1120px;margin:0 auto;padding:24px 22px calc(110px + env(safe-area-inset-bottom))}
-.pagehead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
-.pagehead h1{font-size:30px}
-.bottom{display:none}
-.hero-card{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;background:var(--orange);border:var(--line);border-radius:28px;padding:24px;box-shadow:6px 6px 0 var(--ink);margin-bottom:22px;position:relative;overflow:hidden}
-.hero-card:after{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:var(--lilac);border:var(--line);opacity:.9;z-index:0}
-.hero-card>*{position:relative;z-index:1}
-.hero-card h2{font-size:28px;line-height:1.15}.hero-card p{font-weight:700;margin:6px 0 14px;max-width:520px}
-.bar-prog{height:14px;border:var(--line);border-radius:99px;background:#fff;overflow:hidden;max-width:360px}.bar-prog i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .4s}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
-.stat{border:var(--line);border-radius:20px;padding:16px;box-shadow:4px 4px 0 var(--ink)}
-.stat:nth-child(1){background:var(--sky)}.stat:nth-child(2){background:var(--lilac)}.stat:nth-child(3){background:var(--orange-s)}.stat:nth-child(4){background:#fff}
-.stat small{font-weight:800;font-size:12.5px;display:block}.stat strong{font-family:var(--head);font-size:30px;line-height:1.2;display:block;overflow-wrap:anywhere}
-.two{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
-.sectitle{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px}.sectitle h2{font-size:21px}
-.check{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1.5px dashed #d9d4ea;font-weight:700;font-size:14px}.check:last-child{border:0}
-.check i{width:22px;height:22px;border-radius:50%;border:var(--line);display:grid;place-items:center;font-size:12px;font-style:normal;flex:none;background:#fff}
-.check.done i{background:var(--orange)}.check.done span{color:var(--muted);text-decoration:line-through}
-
-/* job */
-.filters{display:grid;grid-template-columns:1.6fr auto 1fr;gap:12px;margin-bottom:18px;align-items:center}
-.filters .field{margin:0}
-.seg{display:flex;gap:6px;background:var(--lilac);border:var(--line);padding:4px;border-radius:999px}
-.seg button{border:0;background:none;border-radius:999px;padding:8px 14px;font-weight:800;cursor:pointer;font-size:13.5px;white-space:nowrap}
-.seg button.on{background:var(--ink);color:#fff}
-.jobs{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
-.job{background:#fff;border:var(--line);border-radius:22px;padding:18px;box-shadow:5px 5px 0 var(--ink);display:flex;flex-direction:column;gap:10px;transition:transform .12s,box-shadow .12s}
-.job:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
-.job.new{border-color:var(--orange)}
-.job-h{display:flex;gap:12px;align-items:center}
-.bav{width:46px;height:46px;border-radius:14px;border:var(--line);display:grid;place-items:center;font-family:var(--head);font-weight:700;font-size:20px;flex:none}
-.job-h .t{min-width:0;flex:1}.job-h .t small{color:var(--muted);font-weight:700;font-size:12.5px;display:block}
-.fee{font-family:var(--head);font-weight:700;font-size:19px;white-space:nowrap;background:var(--orange-s);border:1.5px solid var(--ink);border-radius:12px;padding:3px 10px}
-.job h3{font-size:19px;line-height:1.25}
-.job p.d{color:#46435a;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.job-f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;padding-top:12px;border-top:1.5px dashed #cfc8e6;flex-wrap:wrap}
-.empty{text-align:center;padding:40px 20px;border:2px dashed var(--ink);border-radius:22px;background:#fff}
-.empty .em{font-size:44px}.empty h3{font-size:20px;margin:6px 0}
-
-/* portal */
-.portal{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
-.kv{display:grid;gap:10px;margin:14px 0}.kv div{display:flex;justify-content:space-between;gap:12px;border-bottom:1.5px dashed #d9d4ea;padding-bottom:8px;font-weight:700}
-.kv span{color:var(--muted);font-weight:700}
-.rules{margin:10px 0 0 20px;display:grid;gap:5px;font-weight:600}
-.lock{display:inline-flex;gap:6px;align-items:center;background:var(--lilac);border:1.5px solid var(--ink);border-radius:99px;font-size:11.5px;padding:2px 9px;font-weight:800;margin-left:6px}
-.success{text-align:center}.success .em{font-size:60px}
-
-/* panel notif & toast */
-.sheet{position:fixed;inset:0;z-index:60;background:rgba(27,26,34,.45);display:flex;justify-content:flex-end}
-.sheet-in{width:min(430px,100%);height:100%;background:var(--bg);border-left:var(--line);padding:20px;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
-.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.sheet-h h2{font-size:24px}
-.nitem{display:flex;gap:12px;align-items:flex-start;border:var(--line);border-radius:18px;padding:12px;margin-bottom:10px;background:#fff;cursor:pointer;width:100%;text-align:left}
-.nitem.unread{background:var(--orange-s)}.nitem .ni{font-size:24px}.nitem b{display:block;font-size:14.5px}.nitem small{color:var(--muted);font-weight:700}
-#toasts{position:fixed;z-index:80;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:10px;width:min(440px,calc(100% - 28px))}
-.toast{background:var(--ink);color:#fff;border-radius:18px;padding:13px 16px;font-weight:700;display:flex;gap:10px;align-items:center;cursor:pointer;box-shadow:0 8px 0 rgba(27,26,34,.18);animation:pop .3s}
-@keyframes pop{from{transform:translateY(-14px) scale(.96);opacity:0}}
-.install{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--lilac);border:var(--line);border-radius:18px;padding:12px 16px;margin-bottom:18px;font-weight:700}
-
-@media(max-width:900px){
-  .hero2,.two,.portal{grid-template-columns:1fr}
-  .stats{grid-template-columns:1fr 1fr}.jobs{grid-template-columns:1fr}.steps{grid-template-columns:1fr}
-  .filters{grid-template-columns:1fr}.seg{justify-content:space-between}.seg button{flex:1}
+/* ---------- token admin (HMAC, 12 jam) ---------- */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function hmac(secret, data) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', k, enc.encode(data)));
 }
-@media(max-width:760px){
-  .tabsnav,.bar-r .btn{display:none}
-  .page{padding:16px 16px calc(100px + env(safe-area-inset-bottom))}.bar-in{padding:10px 16px}
-  .hero-card{grid-template-columns:1fr;padding:20px}.hero-card .mascot{width:70px;height:70px}
-  .hero-card h2{font-size:24px}
-  .pagehead h1{font-size:26px}
-  .bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;background:#fff;border:var(--line);border-radius:24px;padding:6px;box-shadow:0 5px 0 var(--ink)}
-  .bottom button{border:0;background:none;border-radius:18px;padding:8px 2px;font-size:11px;font-weight:800;display:grid;justify-items:center;gap:1px;cursor:pointer}
-  .bottom button span{font-size:21px;line-height:1.1}.bottom button.on{background:var(--orange)}
-  .land{padding:max(14px,env(safe-area-inset-top)) 16px 40px}
+function safeEq(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+async function makeToken(env) { const exp = String(Date.now() + 12 * 3600e3); return exp + '.' + await hmac(env.TOKEN_SECRET, exp); }
+async function isAdmin(req, env) {
+  const t = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  const [exp, sig] = t.split('.');
+  if (!exp || !sig || !(+exp > Date.now())) return false;
+  return safeEq(sig, await hmac(env.TOKEN_SECRET, exp));
 }
 
-.btn.sky,.btn.lilac{background:#eee7ff}
-.step:nth-child(1),.step:nth-child(2),.step:nth-child(3){background:#f4efff}
-.stat:nth-child(1),.stat:nth-child(2),.stat:nth-child(3){background:#f1ebff}
-.hero-card{background:#e9ddff}
-.hero-card:after{background:#cbb7ff}
-.pill input:checked+span,.typecard input:checked+div{outline:3px solid #7955c8;box-shadow:none}
-.iconbtn,.bottom button.on,.tabsnav button.on{background:#e7dcff}
-@media(max-width:760px){.bottom button.on{background:#e7dcff}}
+/* ---------- helper ---------- */
+const clampInt = (v, max = 1e10) => Math.min(max, Math.max(0, Math.floor(+v || 0)));
+const str = (v, n = 600) => String(v ?? '').trim().slice(0, n);
+const isoPlus = d => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+const parse = s => { try { return JSON.parse(s); } catch { return {}; } };
 
-/* ================= PLAPI MOBILE OPTIMIZATION ================= */
-@media (max-width: 600px) {
-  html, body { width:100%; overflow-x:hidden; }
-  body { font-size:14px; line-height:1.48; background-size:20px 20px; }
-  .land { width:100%; max-width:100%; padding: max(12px,env(safe-area-inset-top)) 14px 28px; }
-  .land-top { padding:4px 0 12px; }
-  .logo { font-size:24px; gap:5px; }
-  .logo svg { width:34px; height:34px; }
-  .hero2 { display:flex; flex-direction:column; align-items:stretch; gap:18px; padding:8px 0 20px; }
-  .hero2 > div:first-child { order:1; }
-  .hero2 > div:last-child { order:2; }
-  .hero2 h1 { font-size:clamp(32px,9vw,42px); line-height:1.06; margin:12px 0 10px; }
-  .hero2 .lead { font-size:14px; line-height:1.55; margin-bottom:14px; }
-  .stickers { gap:6px; }
-  .chip { font-size:11px; padding:4px 8px; }
-  .mascot-big { width:100%; margin:0 auto 10px; }
-  .mascot-big svg { width:92px; height:92px; }
-  .card { padding:17px; border-radius:19px; box-shadow:3px 3px 0 var(--ink); }
-  .tabs2 { margin-bottom:13px; }
-  .tabs2 button { padding:10px 8px; font-size:14px; }
-  .typegrid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:12px 0 14px; }
-  .typecard div { min-height:94px; padding:9px 6px; gap:5px; flex-direction:column; justify-content:center; text-align:center; }
-  .typecard b{font-size:12px!important}.typecard small{font-size:10px!important}
-  .typecard em { font-size:23px; }
-  .field { margin-bottom:13px; }
-  .field input[type=text], .field input[type=email], .field input[type=password],
-  .field input[type=tel], .field input[type=url], .field input[type=number],
-  .field input[type=search], .field select, .field textarea {
-    min-height:48px; font-size:16px; border-radius:12px; padding:11px 12px;
-  }
-  .btn { min-height:46px; padding:11px 16px; border-radius:13px; }
-  .btn.sm { min-height:40px; }
-  .steps { grid-template-columns:1fr 1fr; gap:9px; margin-top:12px; }
-  .step { padding:13px; border-radius:16px; }
-  .step i { font-size:24px; }
-  .step h3 { font-size:14px; line-height:1.25; margin:3px 0 5px; }
-  .step p { font-size:12px; line-height:1.45; }
-  .bar-in { padding:9px 13px; gap:8px; }
-  .bar-in .logo { font-size:21px!important; }
-  .bar-in .logo svg { width:30px; height:30px; }
-  .page { width:100%; max-width:100%; padding:15px 13px calc(104px + env(safe-area-inset-bottom)); }
-  .pagehead { margin-bottom:14px; align-items:flex-start; }
-  .pagehead h1 { font-size:24px; line-height:1.2; }
-  .hero-card { grid-template-columns:1fr; gap:8px; padding:17px; border-radius:21px; margin-bottom:17px; }
-  .hero-card > svg { width:62px; height:62px; }
-  .hero-card h2 { font-size:22px; }
-  .hero-card p { font-size:13px; }
-  .stats { grid-template-columns:1fr 1fr; gap:9px; margin-bottom:16px; }
-  .stat { padding:12px; border-radius:16px; box-shadow:2px 2px 0 var(--ink); }
-  .stat small { font-size:11px; }
-  .stat strong { font-size:24px; }
-  .two, .portal { grid-template-columns:1fr; gap:14px; }
-  .jobs { grid-template-columns:1fr; gap:13px; }
-  .job { padding:14px; border-radius:18px; box-shadow:3px 3px 0 var(--ink); }
-  .job h3 { font-size:17px; }
-  .job p.d { font-size:13px; }
-  .fee { font-size:17px; }
-  .filters { grid-template-columns:1fr; gap:9px; }
-  .seg { width:100%; }
-  .seg button { padding:9px 7px; font-size:12px; }
-  .bottom {
-    left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom));
-    border-radius:20px; padding:5px; grid-template-columns:repeat(5,minmax(0,1fr));
-    box-shadow:0 3px 0 var(--ink);
-  }
-  .bottom button { min-width:0; padding:8px 1px; font-size:10px; }
-  .bottom button span { font-size:20px; }
-  .sheet-in { width:100%; border-left:0; border-radius:20px 20px 0 0; margin-top:8vh; height:92vh; }
-  .install { align-items:flex-start; flex-direction:column; }
-}
-@media (max-width:360px) {
-  .steps { grid-template-columns:1fr; }
-  .hero2 h1 { font-size:31px; }
-  .logo { font-size:21px; }
-  .stats { gap:7px; }
-  .stat strong { font-size:21px; }
-}
-
-
-/* PLAPI SIMPLE MOBILE APP STYLE */
-:root{
- --ink:#302942; --orange:#7955c8; --orange-s:#f1edfa;
- --sky:#f5f2fb; --sky-d:#b7a5df; --lilac:#eee8f8; --lilac-d:#a98af0;
- --bg:#faf9fc; --muted:#777184; --line:1px solid #e7e2ef;
-}
-body{background:var(--bg);background-image:none;color:var(--ink)}
-.btn,.card,.job,.step,.stat,.typecard div,.agree,.iconbtn,.bottom{
- border:1px solid #e7e2ef;box-shadow:none!important
-}
-.btn{border-radius:12px;font-weight:700}
-.btn.primary{background:#7955c8;color:#fff;border-color:#7955c8}
-.btn:hover,.btn:active{transform:none;box-shadow:none!important}
-.card,.job{border-radius:16px;background:#fff}
-.step{border-radius:14px;background:#fff!important}
-.stat{border-radius:14px;background:#fff!important}
-.hero-card{background:#f0ebf8;border:1px solid #e7e2ef;box-shadow:none;border-radius:18px}
-.hero-card:after{display:none}
-.tabs2{border:1px solid #e7e2ef;background:#f3f0f8}
-.tabs2 button.on{background:#7955c8;color:#fff}
-.tabsnav button.on,.bottom button.on,.iconbtn{background:#eee8f8}
-.typecard input:checked+div,.pill input:checked+span{background:#f0ebf8;box-shadow:none}
-.bar{border-bottom:1px solid #e7e2ef}
-.bottom{border-radius:16px;background:#fff}
-.bav{border:1px solid #e7e2ef;border-radius:12px}
-.fee{background:#f3effa;border:1px solid #e7e2ef;border-radius:10px}
-.chip{border:1px solid #e7e2ef}
-@media(max-width:600px){
- .steps{grid-template-columns:1fr 1fr;gap:10px}
- .step{padding:13px}
- .step h3{font-size:13px;letter-spacing:0}
- .step p{font-size:12px}
- .hero2 h1{font-size:32px}
- .mascot-big svg{width:76px;height:76px}
- .card{padding:15px}
- .job{padding:13px}
- .bottom{box-shadow:0 2px 12px rgba(42,32,65,.08)!important}
-}
-
-
-.auth-top-actions{display:flex;align-items:center;gap:8px}
-.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
-.feature-grid .step{min-width:0}
-.feature-grid .step h3{font-size:15px;line-height:1.3;margin-bottom:6px}
-.feature-grid .step p{font-size:13px;line-height:1.45}
-@media(max-width:600px){
- .land-top{gap:8px}
- .auth-top-actions{gap:6px}
- .auth-top-actions .btn{min-height:38px;padding:8px 13px}
- .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:15px}
- .feature-grid .step{padding:12px}
- .feature-grid .step h3{font-size:12px}
- .feature-grid .step p{font-size:11.5px}
-}
-
-/* Admin quick access */
-.admin-lock{position:fixed;right:12px;top:12px;z-index:80;width:34px;height:34px;min-height:34px;padding:0;border:1px solid #ddd3ef;border-radius:50%;background:#fff;color:#7955c8;display:grid;place-items:center;box-shadow:0 2px 8px rgba(40,20,70,.08);font-size:15px}
-.admin-lock svg{width:16px;height:16px}
-.admin-layer{position:fixed;inset:0;z-index:100;background:rgba(25,16,38,.45);display:grid;place-items:center;padding:18px}
-.admin-box{width:min(100%,360px);background:#fff;border:1px solid #e7e2ef;border-radius:18px;padding:22px;box-shadow:0 16px 50px rgba(20,10,35,.2)}
-.admin-box h2{margin:0 0 5px;font-size:21px}.admin-box .muted{margin:0 0 16px}
-.admin-actions{display:flex;gap:8px;margin-top:14px}.admin-actions>*{flex:1}
-
-body:has(#px button) .page{padding-bottom:calc(260px + env(safe-area-inset-bottom,0px))!important}
-
-/* LANDING PAGE — visual referensi PLAPI */
-.landing-v2{max-width:1120px;padding:8px 22px 24px;background:transparent}
-.landing-v2 .land-top{padding:4px 4px 12px;gap:18px}
-.landing-v2 .logo{font-size:25px;text-decoration:none;gap:6px}
-.landing-v2 .logo svg{filter:drop-shadow(0 2px 3px #7955c833)}
-.landing-nav{margin-left:auto;margin-right:14px}
-.landing-nav a{font-size:13px;font-weight:800;text-decoration:none;color:#514765}
-.landing-v2 .auth-top-actions .btn{font-size:12px;padding:8px 15px;border-radius:10px;min-height:34px}
-.landing-hero{grid-template-columns:1.15fr .85fr;gap:20px;padding:28px 8px 26px;min-height:300px}
-.hero-kicker{display:inline-flex;background:#eee3ff;color:#7042b7;border-radius:30px;padding:5px 12px;font-size:11px;font-weight:900}
-.landing-hero h1{font-size:clamp(34px,4.1vw,52px);line-height:1.02;letter-spacing:-1.8px;margin:14px 0 12px;color:#21143a}
-.landing-hero h1 span{display:inline-block;color:#fff;background:linear-gradient(110deg,#812bd0,#a74be8);padding:3px 9px 6px;border-radius:9px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.landing-hero .lead{font-size:14px;line-height:1.45;font-weight:650;color:#625a70;margin:0 0 15px;max-width:460px}
-.hero-actions{display:flex;gap:9px;flex-wrap:wrap}.hero-actions .btn{font-size:12px;padding:9px 15px;border-radius:10px;min-height:36px}
-.hero-actions .outline{border:1px solid #8c55c8;color:#6c36a8;background:#fff;text-decoration:none}
-.hero-art{height:250px;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse,#ead8ff 0%,#f4eaff 48%,transparent 72%)}
-.hero-art .mascot-big{width:240px;height:230px;margin:0;filter:drop-shadow(0 12px 10px #5a368522)}
-.hero-art .mascot{width:210px;height:210px;animation:bob 3.2s ease-in-out infinite}
-.float-icon{position:absolute;display:grid;place-items:center;background:#fff;border:1px solid #eee5f8;border-radius:13px;width:42px;height:42px;box-shadow:0 5px 16px #44215d12;font-weight:900;color:#8142c7}
-.float-check{left:9%;top:12%;font-size:22px}.float-rp{left:0;top:43%;border-radius:50%;width:40px;height:40px;color:#c58a24}.float-up{right:6%;top:21%;font-size:23px}.float-gift{right:8%;bottom:12%;font-size:21px}
-.landing-features{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
-.landing-features .step{border:1px solid #eee8f5;border-radius:17px;padding:15px 12px;background:rgba(255,255,255,.92)!important;text-align:center;box-shadow:0 5px 18px #4b2b6d0b;min-height:110px}
-.landing-features .step i{display:block;font-size:26px;line-height:1.25}.landing-features .step h3{font-size:14px;line-height:1.12;margin:4px 0 5px}.landing-features .step p{font-size:11px;line-height:1.3;color:#82798e}
-.landing-banner{display:flex;align-items:center;gap:18px;position:relative;overflow:hidden;background:linear-gradient(105deg,#a43be0,#6b19b6 72%,#8d2bd0);color:#fff;border-radius:18px;padding:13px 32px;margin:0 0 14px;min-height:76px;box-shadow:0 7px 18px #7c2bb52a}
-.landing-banner:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #ffffff20;border-radius:50%;right:35px;top:-65px;box-shadow:0 0 0 22px #ffffff08,0 0 0 45px #ffffff06}
-.banner-bag{font-size:37px;z-index:1}.landing-banner div{z-index:1}.landing-banner small{font-size:8px;letter-spacing:1.2px;font-weight:900}.landing-banner h2{font-size:21px;line-height:1.08;color:white}.landing-banner h2 b{color:#ffe45d}.banner-star{margin-left:auto;color:#ffe45d;font-size:24px;z-index:1}
-.landing-auth{background:rgba(255,255,255,.94);border:1px solid #ebe5f2;border-radius:19px;padding:18px 20px;box-shadow:0 6px 20px #44215d0b}
-.landing-auth .card{padding:0;border:0;border-radius:0;box-shadow:none;background:transparent}
-.landing-auth .card h2{font-size:19px!important;line-height:1.25}.landing-auth .card>p{font-size:11px;margin-top:2px}
-.landing-auth .tabs2{display:flex;width:150px;padding:3px;margin:10px 0 12px;border:0;border-radius:9px;background:#f0eafa;gap:2px}
-.landing-auth .tabs2 button{flex:1;padding:6px 10px;font-size:11px;border-radius:7px;color:#6a5b7d}.landing-auth .tabs2 button.on{background:#762ac8;color:#fff}
-.landing-auth .field{margin-bottom:9px}.landing-auth .field>label{font-size:10px;margin-bottom:3px}
-.landing-auth .field input{border:1px solid #ded7e8!important;border-radius:9px!important;padding:9px 11px!important;font-size:13px!important;min-height:34px}
-.landing-auth .password-wrap input{padding-right:70px!important}.landing-auth .password-toggle{font-size:9px;padding:5px 8px;background:#f2edfa}
-.landing-auth .field .link{font-size:10px}.landing-auth .btn.block{border:0;border-radius:9px;background:linear-gradient(100deg,#9a4be5,#7028c8);padding:9px 14px;min-height:36px;font-size:11px;box-shadow:none}
-.landing-auth .auth-note{font-size:10px;margin-top:9px}.landing-auth .auth-note .link{font-size:10px;color:#6d27b9}
-.landing-footer{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eae4f0;margin-top:12px;padding:10px 2px 0;color:#786e86;font-size:10px}
-.landing-footer span{display:flex;align-items:center;gap:4px;font-weight:900;color:#513675}.landing-footer svg{width:20px;height:20px}
-@media(max-width:760px){
- .landing-v2{padding:8px 16px 22px}.landing-v2 .land-top{padding-bottom:8px}.landing-nav{display:none}
- .landing-hero{display:grid;grid-template-columns:1fr .75fr;gap:4px;padding:20px 0 18px;min-height:0;align-items:center}
- .landing-hero h1{font-size:clamp(25px,6.1vw,38px);letter-spacing:-1.1px;margin:10px 0}.landing-hero .lead{font-size:11px;margin-bottom:10px}
- .hero-kicker{font-size:8px;padding:4px 8px}.hero-actions{gap:5px}.hero-actions .btn{font-size:9px;padding:7px 9px;min-height:29px}
- .hero-art{height:165px}.hero-art .mascot-big{width:160px;height:160px}.hero-art .mascot{width:145px;height:145px}
- .float-icon{width:30px;height:30px;border-radius:9px;font-size:15px}.float-rp{width:29px;height:29px;font-size:12px}
- .landing-features{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.landing-features .step{padding:10px 5px;min-height:92px;border-radius:13px}.landing-features .step i{font-size:20px}.landing-features .step h3{font-size:10px}.landing-features .step p{font-size:8px}
- .landing-banner{padding:10px 16px;min-height:64px;gap:12px;border-radius:15px}.banner-bag{font-size:29px}.landing-banner h2{font-size:17px}.landing-banner small{font-size:7px}
- .landing-auth{padding:15px 16px;border-radius:16px}.landing-auth .card h2{font-size:16px!important}.landing-auth .field{margin-bottom:7px}
-}
-@media(max-width:420px){.landing-hero{grid-template-columns:1fr .68fr}.landing-hero h1{font-size:25px}.hero-art .mascot{width:125px;height:125px}.hero-art{height:145px}.landing-features .step p{font-size:7.5px}}
-
-</style>
-</head>
-<body>
-<div id="root"></div>
-<div id="toasts" aria-live="polite"></div>
-<script src="config.js"></script>
-<script>
-/* lapor error ke tab Debug admin (maks. 5 per sesi) */
-(() => {
-  const api = (window.PLAPI_API || '').replace(/\/$/, ''); if (!api) return;
-  const asli = window.fetch.bind(window), sudah = new Set();
-  const lapor = msg => {
-    if (sudah.has(msg) || sudah.size >= 5) return; sudah.add(msg);
-    asli(api + '/debug/log', {method:'POST', body:JSON.stringify({msg:msg + ' · ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : 'lainnya')})}).catch(() => {});
+function cleanJob(b) {
+  const ket = Array.isArray(b.ketentuan) ? b.ketentuan : String(b.ketentuan || '').split(/\r?\n/);
+  return {
+    judul: str(b.judul, 200), brand: str(b.brand, 100),
+    untuk: ['buzzer', 'semua'].includes(b.untuk) ? b.untuk : 'creator', platform: b.platform === 'Instagram' ? 'Instagram' : 'TikTok',
+    kategori: str(b.kategori, 60) || 'Umum', fee: clampInt(b.fee), kuota: clampInt(b.kuota, 1e6), min_followers: clampInt(b.minFollowers, 1e9),
+    barter: b.barter ? 1 : 0, deadline: /^\d{4}-\d{2}-\d{2}$/.test(b.deadline || '') ? b.deadline : isoPlus(7),
+    deskripsi: str(b.deskripsi, 2000), ketentuan: JSON.stringify(ket.map(x => str(x, 200)).filter(Boolean).slice(0, 12)),
+    aktif: (b.aktif === false || b.aktif === 0) ? 0 : 1
   };
-  addEventListener('error', e => lapor('JS: ' + e.message + ' (baris ' + e.lineno + ')'));
-  addEventListener('unhandledrejection', e => lapor('JS: ' + (e.reason?.message || e.reason)));
-  window.fetch = async (u, o) => {
-    const r = await asli(u, o), url = String(u);
-    if (url.startsWith(api) && (r.status >= 500 || r.status === 403 || r.status === 413)) lapor('HTTP ' + r.status + ' ' + url.slice(api.length).split('?')[0]);
-    return r;
-  };
-})();
-</script>
-<script>
-/* ================= PENGATURAN ================= */
-const CONFIG = {
-  /* Alamat API aplikasi brand. Kosong = pakai job contoh di perangkat ini. */
-  brandApiUrl: (window.PLAPI_API || ''),
-  /* Isi tautan undangan grup WhatsApp untuk mengarahkan pengguna setelah autentikasi. */
-  groupInviteUrl: '',
-  pollMs: 20000,           // seberapa sering cek campaign baru dari aplikasi brand
-  modeUji: false           // panel simulasi di dashboard. Ubah ke false saat live.
-};
-const TIPE = {
-  creator:{nama:'Creator', ikon:'', ket:'Bikin konten & endorse produk'},
-  buzzer: {nama:'Buzzer',  ikon:'', ket:'Posting & amplifikasi'},
-  both:   {nama:'Creator & Buzzer', ikon:'', ket:'Bisa ambil dua jenis job'}
-};
-const isCreator = u => u.tipe === 'creator' || u.tipe === 'both';
-const isBuzzer  = u => u.tipe === 'buzzer'  || u.tipe === 'both';
+}
+function rowToJob(r) {
+  let ket = []; try { ket = JSON.parse(r.ketentuan || '[]'); } catch {}
+  return { id: r.id, judul: r.judul, brand: r.brand, sumber: 'admin', untuk: r.untuk, platform: r.platform, kategori: r.kategori,
+    fee: r.fee, kuota: r.kuota, minFollowers: r.min_followers, barter: !!r.barter, deadline: r.deadline, deskripsi: r.deskripsi,
+    ketentuan: ket, createdAt: r.created_at, aktif: !!r.aktif };
+}
+function cleanProfil(p = {}) {
+  const o = {};
+  for (const k of ['nama', 'wa', 'tiktok', 'shopee', 'instagram', 'threads', 'tiktokCart', 'igCart', 'barter']) o[k] = str(p[k], 300);
+  o.akunTambahan = (Array.isArray(p.akunTambahan) ? p.akunTambahan : []).slice(0, 10).map(x => str(x, 300));
+  return o;
+}
 
-/* ================= SUMBER JOB (jembatan ke aplikasi brand) ================= */
-const iso = n => new Date(Date.now() + n*864e5).toISOString().slice(0,10);
-function seedJobs(){
-  const t0 = new Date().setHours(0,0,0,0);
-  const J = [
-    ['creator','TikTok','Beauty','Review serum brightening','Glowly (contoh)','brand',900000,10,5000,0,6,'Video review 30–60 detik, tampilkan pemakaian nyata. Wajib pasang keranjang kuning produk.',['Hook 3 detik pertama','Tag akun brand & hashtag #GlowlyID','Tayang maksimal 3 hari setelah produk diterima']],
-    ['creator','Instagram','Fashion','Lookbook koleksi akhir tahun','Kainku (contoh)','brand',1500000,5,10000,1,9,'3 foto feed + 1 reels memakai koleksi yang dikirim brand.',['Produk dikirim gratis (barter + fee)','Gaya clean & colorful','Reels durasi 15–30 detik']],
-    ['creator','TikTok','Food','Konten kuliner promo gajian','Kopi Tetangga (contoh)','admin',600000,15,3000,0,4,'Video kunjungan ke gerai dan mencoba 2 menu terbaru.',['Lokasi Jabodetabek','Sebut promo beli 2 gratis 1','Upload jam 11.00–13.00']],
-    ['creator','TikTok','Technology','Unboxing earbuds nirkabel','Suara.id (contoh)','brand',1200000,8,8000,1,12,'Unboxing + first impression, tunjukkan kualitas suara & baterai.',['Produk barter, boleh dimiliki','Wajib keranjang kuning','Video minimal 45 detik']],
-    ['buzzer','Instagram','Technology','Amplifikasi peluncuran aplikasi','Aplikasi Contoh (contoh)','brand',150000,100,500,0,3,'Posting caption & gambar dari brand pada jam yang ditentukan.',['Caption disediakan brand','Posting 1x di feed atau story','Jangan hapus selama 7 hari']],
-    ['buzzer','TikTok','Lifestyle','Repost video promo 12.12','Belanja Seru (contoh)','admin',100000,200,300,0,2,'Repost dan komentar pada video brand sesuai arahan.',['Komentar sesuai template','Minimal akun aktif 3 bulan']],
-    ['buzzer','Instagram','Fashion','Story swipe-up diskon fashion','Kainku (contoh)','brand',175000,80,1000,0,7,'Bagikan 3 slide story dengan link diskon.',['Slide disediakan brand','Mention @kainku.id']],
-    ['buzzer','TikTok','Beauty','Komentar & share video skincare','Glowly (contoh)','brand',125000,150,500,0,5,'Share video ke story dan beri komentar positif sesuai arahan.',['Bahasa sopan','Tidak boleh bernada menyindir pesaing']]
-  ];
-  return J.map((r,i) => ({id:'seed'+i, untuk:r[0], platform:r[1], kategori:r[2], judul:r[3], brand:r[4], sumber:r[5], fee:r[6], kuota:r[7], minFollowers:r[8], barter:!!r[9], deadline:iso(r[10]), deskripsi:r[11], ketentuan:r[12], createdAt:t0 - i*36e5}));
-}
-function normJob(j){
-  if (!j || j.id == null) return null;
-  const s = v => String(v ?? '').slice(0,600);
-  return {id:String(j.id), judul:s(j.judul) || 'Tanpa judul', brand:s(j.brand) || 'Brand', sumber:j.sumber === 'admin' ? 'admin' : 'brand',
-    untuk:['buzzer','semua'].includes(j.untuk) ? j.untuk : 'creator', platform:['Instagram','Shopee','Facebook','YouTube','Threads'].includes(j.platform) ? j.platform : 'TikTok', minGmv:Math.max(0,+j.minGmv||0),
-    kategori:s(j.kategori) || 'Umum', fee:Math.max(0,+j.fee||0), kuota:Math.max(0,+j.kuota||0), minFollowers:Math.max(0,+j.minFollowers||0),
-    barter:!!j.barter, deadline:/^\d{4}-\d{2}-\d{2}/.test(j.deadline) ? j.deadline.slice(0,10) : iso(7), deskripsi:s(j.deskripsi),
-    ketentuan:Array.isArray(j.ketentuan) ? j.ketentuan.slice(0,12).map(s) : [], createdAt:+j.createdAt || Date.now()};
-}
-const apiBase = () => CONFIG.brandApiUrl.replace(/\/$/,'');
-const Source = {
-  isDemo: () => !CONFIG.brandApiUrl,
-  async listJobs(){
-    if (Source.isDemo()) return [...seedJobs(), ...(db.demoJobs || [])].map(normJob).filter(Boolean);
-    const r = await fetch(apiBase() + '/jobs', {headers:{Accept:'application/json'}});
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
-    return (Array.isArray(d) ? d : d.jobs || []).map(normJob).filter(Boolean);
-  },
-  async submit(app){
-    if (Source.isDemo()) return true;
-    const r = await fetch(apiBase() + '/applications', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(app)});
-    return r.ok;
+/* ---------- tabel tambahan (dibuat otomatis) ---------- */
+let ready;
+const ensure = env => ready ||= env.DB.batch([
+  'CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT)',
+  'CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, tipe TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS proofs (app_id TEXT PRIMARY KEY, link TEXT, note TEXT, image TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS push_msg (endpoint TEXT PRIMARY KEY, title TEXT, body TEXT, tag TEXT, url TEXT)',
+  'CREATE TABLE IF NOT EXISTS push_admin (endpoint TEXT PRIMARY KEY, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS push_users (endpoint TEXT PRIMARY KEY, user_id TEXT)',
+  'CREATE TABLE IF NOT EXISTS accounts (user_id TEXT PRIMARY KEY, key_hash TEXT, data TEXT)',
+  'CREATE TABLE IF NOT EXISTS earnings (app_id TEXT PRIMARY KEY, user_id TEXT, amount INTEGER, judul TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS wallet_bonus (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount INTEGER NOT NULL, judul TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS payouts (id TEXT PRIMARY KEY, user_id TEXT, amount INTEGER, method TEXT, account TEXT, holder TEXT, status TEXT, at INTEGER, paid_at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS reports (app_id TEXT, idx INTEGER, data TEXT, PRIMARY KEY (app_id, idx))',
+  'CREATE TABLE IF NOT EXISTS logins (email TEXT PRIMARY KEY, user_id TEXT, pass_hash TEXT, data TEXT)',
+  'CREATE TABLE IF NOT EXISTS materials (app_id TEXT PRIMARY KEY, data TEXT)',
+  'CREATE TABLE IF NOT EXISTS job_extra (job_id TEXT PRIMARY KEY, min_gmv INTEGER, platform TEXT)',
+  'CREATE TABLE IF NOT EXISTS errors (at INTEGER, src TEXT, msg TEXT)',
+  'CREATE TABLE IF NOT EXISTS otp_kode (email TEXT PRIMARY KEY, hash TEXT, exp INTEGER, tries INTEGER, sent_at INTEGER, day TEXT, n INTEGER)',
+  'CREATE TABLE IF NOT EXISTS referrals (user_id TEXT PRIMARY KEY, code TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS job_flags (job_id TEXT PRIMARY KEY, wajib_ss INTEGER)'
+].map(q => env.DB.prepare(q))).catch(e => { ready = null; throw e; });
+const getCfg = async (env, k) => (await env.DB.prepare('SELECT v FROM config WHERE k=?').bind(k).first())?.v;
+
+/* ---------- web push (VAPID, tanpa isi pesan) ---------- */
+async function vapid(env) {
+  let v = await getCfg(env, 'vapid');
+  if (!v) {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const data = JSON.stringify({ jwk: await crypto.subtle.exportKey('jwk', kp.privateKey), pub: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)) });
+    await env.DB.prepare('INSERT OR IGNORE INTO config (k,v) VALUES (?,?)').bind('vapid', data).run();
+    v = await getCfg(env, 'vapid');
   }
-};
-const DEMO_BARU = [
-  ['creator','TikTok','Beauty','Tester lip tint baru','Bibir Manis (contoh)',700000,5000],
-  ['buzzer','Instagram','Lifestyle','Hype giveaway tumbler','Botol Lucu (contoh)',140000,500],
-  ['creator','Instagram','Travel','Staycation weekend review','Hotel Rehat (contoh)',2000000,15000],
-  ['buzzer','TikTok','Food','Komentar & share video boba','Es Teh Ceria (contoh)',110000,300]
-];
+  return JSON.parse(v);
+}
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+async function sendPush(env, rows, msg) {
+  if (!rows.length) return;
+  const eps = rows.map(r => r.endpoint);
+  await env.DB.batch(eps.map(e => env.DB.prepare('INSERT OR REPLACE INTO push_msg (endpoint,title,body,tag,url) VALUES (?,?,?,?,?)').bind(e, msg.title, msg.body, msg.tag, msg.url || './')));
+  const v = await vapid(env);
+  const key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const part = o => b64u(enc.encode(JSON.stringify(o)));
+  await Promise.allSettled(eps.map(async endpoint => {
+    const unsigned = part({ typ: 'JWT', alg: 'ES256' }) + '.' + part({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: env.ALLOWED_ORIGIN || DEFAULT_ORIGIN });
+    const sig = b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(unsigned)));
+    const r = await fetch(endpoint, { method: 'POST', headers: { Authorization: `vapid t=${unsigned}.${sig}, k=${v.pub}`, TTL: '86400', Urgency: 'high' } });
+    if (r.status === 404 || r.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=?').bind(endpoint).run();
+  }));
+}
+const rupiah = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+async function notifyJob(env, id, untuk) {
+  const job = await env.DB.prepare('SELECT judul,fee FROM jobs WHERE id=?').bind(id).first();
+  const { results } = await env.DB.prepare("SELECT endpoint FROM push_subs WHERE ?1='semua' OR tipe=?1 OR tipe='both' ORDER BY at DESC LIMIT 900").bind(untuk).all();
+  await sendPush(env, results, { title: 'TUGAS! ' + job.judul, body: 'Fee ' + rupiah(job.fee), tag: 'job-' + id });
+}
+const notifyUser = async (env, userId, msg) => sendPush(env, (await env.DB.prepare('SELECT endpoint FROM push_users WHERE user_id=? LIMIT 5').bind(userId).all()).results, msg);
+const notifyAdmin = async (env, msg) => sendPush(env, (await env.DB.prepare('SELECT endpoint FROM push_admin ORDER BY at DESC LIMIT 5').all()).results, { ...msg, url: 'admin.html' });
 
-/* ================= PENYIMPANAN LOKAL ================= */
-const store = {
-  get(k,d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast(' Browser menolak menyimpan data.'); } }
-};
-let db = store.get('plapi.db', {users:[], apps:[], demoJobs:[]});
-let sid = store.get('plapi.session', null);
-let jobs = [];
-const save = () => store.set('plapi.db', db);
-const me = () => db.users.find(u => u.id === sid);
-
-/* ================= BANTUAN ================= */
-const $ = s => document.querySelector(s);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const rp = n => 'Rp' + Number(n).toLocaleString('id-ID');
-const num = n => Number(n).toLocaleString('id-ID');
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-const normWa = v => v.replace(/\D/g,'').replace(/^0/,'62');
-const initial = s => (String(s).trim()[0] || '?').toUpperCase();
-const first = s => String(s).trim().split(/\s+/)[0] || '';
-const tgl = s => new Date(s + 'T00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
-const jam = t => new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-async function hash(t){
-  if (!crypto?.subtle) return btoa(unescape(encodeURIComponent(t)));
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+/* ---------- bonus anggota & referral ---------- */
+function referralCodeFor(u) {
+  const p = parse(u.profil);
+  const nama = String(p.nama || u.nama || 'ANGGOTA').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 12) || 'ANGGOTA';
+  return (nama + String(p.wa || u.wa || '').replace(/\D/g, '').slice(-4)).slice(0, 20);
 }
-const BAVC = ['var(--sky)','var(--lilac)','var(--orange-s)'];
-const bavColor = s => BAVC[[...String(s)].reduce((a,c) => a + c.charCodeAt(0), 0) % 3];
-function sisa(d){
-  const n = Math.ceil((new Date(d + 'T23:59:59') - Date.now()) / 864e5);
-  return n < 0 ? {ended:true, txt:'Ditutup'} : n === 0 ? {ended:false, txt:'Hari ini terakhir'} : {ended:false, txt:`Sisa ${n} hari`};
+function profileComplete(p = {}) {
+  const keys = ['nama','wa','tiktok','shopee','instagram','threads','tiktokCart','igCart'];
+  return keys.every(k => String(p[k] ?? '').trim());
 }
-const mascot = (s=64) => `<svg class="mascot" width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true">
-  <path d="M20 26Q8 4 28 13L39 24M80 26Q92 4 72 13L61 24" fill="#a98af0" stroke="#392b55" stroke-width="4" stroke-linecap="round"/>
-  <rect x="8" y="18" width="84" height="76" rx="30" fill="#a98af0" stroke="#392b55" stroke-width="4"/>
-  <ellipse cx="35" cy="51" rx="5.5" ry="8" fill="#29223a"/><ellipse cx="65" cy="51" rx="5.5" ry="8" fill="#29223a"/>
-  <circle cx="37" cy="48" r="2" fill="#fff"/><circle cx="67" cy="48" r="2" fill="#fff"/>
-  <ellipse cx="22" cy="66" rx="8" ry="5" fill="#f5b9d4"/><ellipse cx="78" cy="66" rx="8" ry="5" fill="#f5b9d4"/>
-  <path d="M40 67q10 11 20 0" fill="none" stroke="#29223a" stroke-width="4" stroke-linecap="round"/>
-  <path d="M50 7l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd66e" stroke="#392b55" stroke-width="2"/>
-</svg>`;
-
-/* ================= LINK SOSMED ================= */
-const SOC = {
-  tiktok:   {nama:'TikTok',    ikon:'', host:/(^|\.)(tiktok\.com)$/i, handle:/tiktok\.com\/@([A-Za-z0-9._]+)/i, contoh:'https://www.tiktok.com/@namakamu'},
-  shopee:   {nama:'Shopee',    ikon:'', host:/(^|\.)(shopee\.[a-z.]+|shp\.ee)$/i, handle:/shopee\.[a-z.]+\/(?!(?:product|search|shop|m|cart|user)\b)([A-Za-z0-9._\-]+)/i, contoh:'https://shopee.co.id/namatoko'},
-  instagram:{nama:'Instagram', ikon:'', host:/(^|\.)(instagram\.com|instagr\.am)$/i, handle:/instagram\.com\/(?!(?:p|reel|reels|stories|explore|tv)\b)([A-Za-z0-9._]+)/i, contoh:'https://www.instagram.com/namakamu'},
-  threads:{nama:'Threads', ikon:'', host:/(^|\.)threads\.(net|com)$/i, handle:/threads\.(?:net|com)\/@?([A-Za-z0-9._]+)/i, contoh:'https://www.threads.net/@namakamu'},
-  facebook:{nama:'Facebook', ikon:'', host:/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)$/i, handle:/facebook\.com\/(?!(?:share|profile\.php|watch|reel|groups)\b)([A-Za-z0-9.]+)/i, contoh:'https://www.facebook.com/namakamu'},
-  youtube:{nama:'YouTube', ikon:'', host:/(^|\.)(youtube\.com|youtu\.be)$/i, handle:/youtube\.com\/@([A-Za-z0-9._\-]+)/i, contoh:'https://www.youtube.com/@namakamu'}
-};
-function normUrl(v){
-  v = String(v || '').trim();
-  if (!v || v === '-') return v;
-  if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
-  try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; }
+async function referralOwner(env, code, exceptId) {
+  if (!code) return null;
+  const { results } = await env.DB.prepare('SELECT id,nama,wa,profil FROM members LIMIT 10000').all();
+  const target = String(code).trim().toUpperCase();
+  return results.find(u => { const base = referralCodeFor(u); return u.id !== exceptId && (target === base || (target.startsWith(base) && /^[2-9]$/.test(target.slice(base.length)))); }) || null;
 }
-function checkLink(kind, v, allowDash = true){
-  v = String(v || '').trim();
-  if (!v) return 'Wajib diisi. Isi tanda - jika tidak ada.';
-  if (v === '-') return allowDash ? '' : 'Link wajib diisi untuk job ini.';
-  const u = normUrl(v);
-  if (!u) return 'Link tidak valid.';
-  try { if (!SOC[kind].host.test(new URL(u).hostname)) return `Itu bukan link ${SOC[kind].nama}. Contoh: ${SOC[kind].contoh}`; } catch { return 'Link tidak valid.'; }
-  return '';
+async function addBonus(env, id, userId, amount, judul, kind) {
+  return env.DB.prepare('INSERT OR IGNORE INTO wallet_bonus (id,user_id,amount,judul,kind,at) VALUES (?,?,?,?,?,?)')
+    .bind(id, userId, amount, judul, kind, Date.now()).run();
 }
-function preview(kind, v){
-  v = String(v || '').trim();
-  if (!v || v === '-') return '';
-  const e = checkLink(kind, v), S = SOC[kind];
-  if (e) return `<div class="pv bad"><div class="av"></div><div><b>${esc(e)}</b></div></div>`;
-  const u = normUrl(v), m = u.match(S.handle), h = m && m[1];
-  return `<div class="pv ${kind}"><div class="av">${h ? esc(initial(h)) : S.ikon}</div>
-    <div><b>${h ? '@' + esc(h) : 'Link ' + S.nama + ' valid'}</b><small>${S.ikon} ${S.nama} · ${h ? 'akun terbaca dari link' : 'nama akun tidak terbaca dari link pendek'}</small></div>
-    <a class="btn sm go ${kind==='tiktok'?'sky':kind==='shopee'?'primary':'lilac'}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Buka ↗</a></div>`;
+async function creditReferralJob(env, completedUserId, appId, memberName) {
+  const ref = await env.DB.prepare('SELECT code FROM referrals WHERE user_id=?').bind(completedUserId).first();
+  if (!ref?.code) return;
+  const owner = await referralOwner(env, ref.code, completedUserId);
+  if (!owner) return;
+  await addBonus(env, 'ref-first-' + completedUserId, owner.id, 50, 'Bonus referral: anggota menyelesaikan job pertama', 'referral-first-job');
+  await addBonus(env, 'ref-job-' + appId, owner.id, 500, 'Bonus referral job: ' + str(memberName || 'anggota', 100), 'referral-job');
 }
 
-/* ================= AKUN TAMBAHAN ================= */
-const AKUN = {
-  Shopee:    {host:SOC.shopee.host, contoh:SOC.shopee.contoh},
-  TikTok:    {host:SOC.tiktok.host, contoh:SOC.tiktok.contoh},
-  Instagram: {host:SOC.instagram.host, contoh:SOC.instagram.contoh},
-  Threads:   {host:SOC.threads.host, contoh:'https://www.threads.com/@namakamu'},
-  Facebook:  {host:/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch)$/i, contoh:'https://www.facebook.com/namakamu'}
-};
-/* Disimpan seperti format lama: "Platform: link". Data lama yang tidak dikenali tetap dipertahankan. */
-function akunRow(baris){
-  const m = String(baris).match(/^\s*(shopee|tiktok|instagram|ig|threads|facebook|fb)\s*:\s*(.*)$/i);
-  const alias = {ig:'instagram', fb:'facebook'}, k = m ? (alias[m[1].toLowerCase()] || m[1].toLowerCase()) : '';
-  const nama = Object.keys(AKUN).find(n => n.toLowerCase() === k) || 'Lainnya';
-  return akunField(nama, m ? m[2] : baris);
+/* ---------- saldo ---------- */
+const SALDO = '(SELECT COALESCE(SUM(amount),0) FROM earnings WHERE user_id=?1) + (SELECT COALESCE(SUM(amount),0) FROM wallet_bonus WHERE user_id=?1) - (SELECT COALESCE(SUM(amount),0) FROM payouts WHERE user_id=?1)';
+function validEndpoint(e) {
+  try { const u = new URL(e); return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname) && u.href.length <= 1000 ? u.href : ''; } catch { return ''; }
 }
-function akunField(nama, link){
-  return `<div class="field" data-akun="${nama}"><span class="lbl">${nama}</span><div style="display:flex;gap:8px">
-    <input type="text" inputmode="url" autocapitalize="off" autocomplete="off" aria-label="Link ${nama}" placeholder="${AKUN[nama]?.contoh || 'Link akun'}" value="${esc(link)}" style="flex:1;min-width:0">
-    <button type="button" class="btn sm" data-act="akunDel" aria-label="Hapus akun ${nama}">✕</button></div></div>`;
-}
-const tandaiProfil = () => { const f = document.querySelector('form[data-form="profil"]'); if (f) f.dataset.dirty = '1'; };
-
-/* ================= PROFIL ================= */
-function wajib(u){
-  const p = u.profil || {};
-  const L = [['nama','Nama lengkap'],['wa','No. WhatsApp aktif'],['tiktok','Link TikTok'],['tiktokCart','Keranjang kuning TikTok'],['shopee','Link Shopee'],['instagram','Link Instagram'],['threads','Link Threads'],['igCart','Keranjang kuning Instagram']];
-  if (isCreator(u)) L.push(['barter','Terima barter produk']);
-  return L.map(([k,l]) => ({k, l, ok: !!String(p[k] ?? '').trim()}));
-}
-const persen = u => { const w = wajib(u); return Math.round(w.filter(x => x.ok).length / w.length * 100); };
-const lengkap = u => persen(u) === 100;
-
-/* ================= REFERRAL & SALDO ================= */
-function buatKodeReferral(u){
-  const nama = String(u.profil?.nama || u.nama || 'ANGGOTA').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z]/g,'').toUpperCase().slice(0,12) || 'ANGGOTA';
-  const wa = String(u.profil?.wa || u.wa || '').replace(/\D/g,'');
-  return (nama + wa.slice(-4)).slice(0,20);
-}
-function cariPemilikReferral(kode, selainId){
-  const k = String(kode || '').trim().toUpperCase();
-  return db.users.find(x => x.id !== selainId && String(x.referralCode || '').toUpperCase() === k);
-}
-function catatSaldo(u, jumlah, keterangan, unik){
-  u.wallet = u.wallet || {saldo:0, transaksi:[]};
-  u.wallet.transaksi = u.wallet.transaksi || [];
-  if (unik && u.wallet.transaksi.some(x => x.unik === unik)) return false;
-  u.wallet.saldo = Number(u.wallet.saldo || 0) + Number(jumlah || 0);
-  u.wallet.transaksi.unshift({id:uid(), jumlah:Number(jumlah), keterangan, status:'belum dibayar', at:Date.now(), unik:unik || ''});
-  return true;
-}
-function panelReferral(u){
-  const code = u.referralCode || 'Kode muncul setelah profil lengkap';
-  const fees = db.apps.filter(a => a.userId === u.id && a.fee);
-  const lokal = (u.wallet?.transaksi || []).filter(t => !String(t.unik || '').startsWith('job-fee-'));
-  const tx = [...fees.filter(a => a.fee.paidAt).map(a => ({jumlah:a.fee.amount, keterangan:`JOB ${a.fee.judul}${a.snap?.brand ? ' - ' + a.snap.brand : ''}`, at:a.fee.paidAt, status:'sudah ditransfer'})), ...lokal].sort((a,b) => b.at - a.at);
-  const saldo = lokal.reduce((n,t) => n + Number(t.jumlah || 0), 0) + fees.filter(a => !a.fee.paidAt).reduce((n,a) => n + a.fee.amount, 0);
-  return `<div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:8px">+ ANGGOTA · Referral</h2>
-    <p class="muted small">Bagikan kode referral. Kamu mendapat bonus Rp50 setelah anggota yang kamu ajak menyelesaikan job pertamanya, ditambah Rp500 untuk setiap job referral yang report-nya disetujui admin. Anggota baru mendapat Rp10 setelah profil lengkap.</p>
-    <div class="field" style="margin:12px 0 8px"><label>Kode referral kamu</label><input type="text" readonly value="${esc(code)}"></div>
-    ${u.referralCode ? `<button class="btn sm" type="button" data-act="copyReferral">Salin kode</button>` : '<span class="chip orange">Lengkapi profil 100% untuk mendapatkan kode</span>'}
-    <div class="kv"><div><span>Saldo</span><b>${rp(saldo)}</b></div><div><span>Total transaksi</span><b>${tx.length}</b></div><div><span>Anggota dari referral</span><b>${db.users.filter(x => String(x.referredByCode || '').toUpperCase() === String(u.referralCode || '').toUpperCase() && u.referralCode).length}</b></div></div>
-    <h3 style="font-size:16px;margin:8px 0">Riwayat saldo</h3>
-    ${tx.length ? tx.slice(0,12).map(x=>`<div class="check"><span><b>${x.jumlah>=0?'+':''}${rp(x.jumlah)}</b> · ${esc(x.keterangan)}<br><small class="muted">${jam(x.at)} · ${esc(x.status || 'belum dibayar')}</small></span></div>`).join('') : '<p class="muted small">Belum ada transaksi.</p>'}
-    <div style="border-top:2px dashed #d9d4ea;margin-top:16px;padding-top:14px">
-      <h3 style="font-size:17px;margin-bottom:5px">Rekening pencairan</h3><p class="muted small">Simpan rekening DANA atau bank agar admin dapat mengirim saldo kamu.</p>
-      <form data-form="walletSave" style="margin-top:12px">
-        <div class="field"><label>DANA · Nomor HP</label><input name="danaNomor" inputmode="numeric" placeholder="08xxxxxxxxxx"></div>
-        <div class="field"><label>Nama pemilik DANA</label><input name="danaNama" placeholder="Nama sesuai akun DANA"></div>
-        <div class="field"><label>Bank 1</label><input name="bank0Bank" placeholder="Contoh: BCA"></div>
-        <div class="field"><label>Nomor rekening bank 1</label><input name="bank0Nomor" inputmode="numeric" placeholder="Nomor rekening"></div>
-        <div class="field"><label>Nama pemilik rekening bank 1</label><input name="bank0Nama" placeholder="Nama sesuai rekening"></div>
-        <div class="field"><label>Bank 2 (opsional)</label><input name="bank1Bank" placeholder="Contoh: BRI"></div>
-        <div class="field"><label>Nomor rekening bank 2</label><input name="bank1Nomor" inputmode="numeric" placeholder="Nomor rekening"></div>
-        <div class="field"><label>Nama pemilik rekening bank 2</label><input name="bank1Nama" placeholder="Nama sesuai rekening"></div>
-        <button class="btn sm primary" type="submit">Simpan rekening</button>
-      </form>
-      <form data-form="walletWithdraw" style="margin-top:16px">
-        <div class="field"><label>Metode pencairan</label><select name="method"><option value="dana">DANA</option><option value="bank0">Bank 1</option><option value="bank1">Bank 2</option></select></div>
-        <button class="btn block" type="submit">Ajukan pencairan saldo</button>
-        <p class="hint">Permintaan akan masuk ke admin untuk diproses. Saldo dipotong saat permintaan dibuat.</p>
-      </form>
-      <div id="walletStatus" class="muted small" style="margin-top:8px"></div>
-    </div>
-  </div>`;
-}
-
-
-/* ================= JOB ================= */
-const untukUser = (u, j) => true; // semua anggota dapat melihat seluruh job; validasi profil tetap wajib sebelum mengambil job
-const myJobs = u => [...jobs];
-const appOf = (u, id) => db.apps.find(a => a.userId === u.id && a.jobId === id);
-
-/* ================= NOTIFIKASI ================= */
-function toast(msg, fn){
-  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
-  el.onclick = () => { el.remove(); fn && fn(); };
-  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 7000);
-}
-function sysNotify(title, body, jobId){
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const o = {body, icon:'icon-192.png', badge:'icon-192.png', tag:'job-' + jobId, data:{jobId}};
-  const done = navigator.serviceWorker ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
-  done.then(r => r ? r.showNotification(title, o) : new Notification(title, o)).catch(() => {});
-}
-function cekJobBaru(){
-  const u = me(); if (!u || !jobs.length) return;
-  const rel = myJobs(u);
-  if (!u.known){ u.known = rel.map(j => j.id); u.notifs = u.notifs || []; save(); return; }
-  const baru = rel.filter(j => !u.known.includes(j.id));
-  if (!baru.length) return;
-  baru.forEach(j => {
-    u.notifs.unshift({id:uid(), jobId:j.id, judul:j.judul, brand:j.brand, fee:j.fee, at:Date.now(), read:false});
-    toast(` Campaign baru: ${j.judul}`, () => bukaPortal(j.id));
-    sysNotify('Campaign baru di PLAPI', `${j.brand} · ${j.judul} · ${rp(j.fee)}`, j.id);
-  });
-  u.known.push(...baru.map(j => j.id)); u.notifs = u.notifs.slice(0,50); save(); renderAman();
-}
-const unread = u => (u.notifs || []).filter(n => !n.read).length;
-
-/* ================= STATE UI ================= */
-let authMode = 'masuk', authType = 'creator', tab = 'dash', portal = null, panel = false, installEvt = null, adminModal = false, adminLoggedIn = false;
-let F = {q:'', plat:'', sort:'baru'};
-
-/* ---------- auth ---------- */
-const input = (n,l,t='text',x='',hint='') => `<div class="field"><label for="f_${n}">${l}</label><input id="f_${n}" name="${n}" type="${t}" ${x}>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
-function passwordInput(n,l,autocomplete,hint=''){
-  return `<div class="field"><label for="f_${n}">${l}</label><div class="password-wrap"><input id="f_${n}" name="${n}" type="password" autocomplete="${autocomplete}" autocapitalize="off" autocorrect="off" spellcheck="false" required><button class="password-toggle" type="button" data-act="togglePassword" data-id="${n}">Lihat</button></div>${hint?`<div class="hint">${hint}</div>`:''}</div>`;
-}
-let resetEmail = '';
-function resetCard(){
-  const otp = authMode === 'otp';
-  return `<div class="card"><h2 style="font-size:23px">${otp ? 'Masukkan kode OTP' : 'Lupa password?'}</h2>
-    <p class="muted small">${otp ? `Jika <b>${resetEmail.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';')}</b> terdaftar, kode 6 angka sudah dikirim. Cek juga folder Spam. Kode berlaku 10 menit.` : 'Tulis email akun kamu. Kami kirim kode untuk membuat password baru.'}</p>
-    <form data-form="${authMode}" novalidate>
-      <div id="err"></div>
-      ${otp ? input('otp','Kode OTP','text','inputmode="numeric" maxlength="6" autocomplete="one-time-code"') + passwordInput('pass','Password baru','new-password','Minimal 8 karakter.') + passwordInput('pass2','Ulangi password baru','new-password') : input('email','Email','email','autocomplete="email" inputmode="email"')}
-      <button class="btn primary block">${otp ? 'Simpan password baru' : 'Kirim kode'}</button>
-    </form>
-    <div class="auth-note">${otp ? '<button type="button" class="link" data-act="mode" data-id="lupa">Kirim ulang kode</button> · ' : ''}<button type="button" class="link" data-act="mode" data-id="masuk">Kembali ke Masuk</button></div></div>`;
-}
-function authCard(){
-  if (authMode === 'lupa' || authMode === 'otp') return resetCard();
-  const d = authMode === 'daftar';
-  return `<div class="card"><div class="tabs2" role="tablist"><button class="${d?'on':''}" data-act="mode" data-id="daftar">Daftar</button><button class="${!d?'on':''}" data-act="mode" data-id="masuk">Masuk</button></div>
-    <h2 style="font-size:23px">${d ? 'Buat akun PLAPI' : 'Selamat datang kembali!'}</h2>
-    <p class="muted small">${d ? 'Gratis. Pilih kamu mau jadi apa:' : 'Masuk dengan akun yang sudah terdaftar.'}</p>
-    <form data-form="${authMode}" novalidate>
-      ${d ? `<div class="typegrid">${Object.entries(TIPE).map(([k,t]) => `<label class="typecard"><input type="radio" name="tipe" value="${k}" ${authType===k?'checked':''} data-act="tipe" data-id="${k}"><div><em>${t.ikon}</em><span><b>${t.nama}</b><small>${t.ket}</small></span></div></label>`).join('')}</div>` : '<div style="height:10px"></div>'}
-      <div id="err"></div>
-      ${d ? input('nama','Nama','text','autocomplete="name"') + input('wa','No. WhatsApp','tel','placeholder="08xxxxxxxxxx" autocomplete="tel" inputmode="tel"') : ''}
-      ${input('email','Email','email','autocomplete="email" inputmode="email"')}
-      ${passwordInput('pass','Password',d?'new-password':'current-password',d?'Minimal 8 karakter.':'')}
-      ${d ? passwordInput('pass2','Ulangi password','new-password','') + `<div class="field"><button type="button" class="link" data-act="toggleReferral">+ ANGGOTA</button><div id="referralBox" hidden style="margin-top:9px"><label for="f_referral">Kode Referal</label><input id="f_referral" name="referral" type="text" placeholder="Contoh: AMALIA0914" autocapitalize="characters"><div class="hint">Masukkan kode referral anggota yang mengajak kamu (opsional).</div></div></div>` : ''}
-      ${d ? '' : '<div class="field"><button type="button" class="link" data-act="mode" data-id="lupa">Lupa password?</button></div>'}
-      <button class="btn primary block">${d ? 'Daftar Sekarang ' : 'Masuk'}</button>
-    </form><div class="auth-note">Belum punya akun? Daftar dulu untuk mulai bergabung dengan komunitas PLAPI.</div></div>`;
-}
-
-function adminLock(){
-  return `<button class="admin-lock" type="button" aria-label="Login Admin" title="Login Admin" data-act="adminOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>`;
-}
-function adminOverlay(){
-  if(!adminModal) return '';
-  if(adminLoggedIn) return `<div class="admin-layer" data-act="adminClose"><div class="admin-box" onclick="event.stopPropagation()"><h2>Admin PLAPI</h2><p class="muted">Login admin berhasil.</p><div class="note">Area admin siap dibuka. Fitur pengelolaan job dan anggota belum tersedia pada versi ini.</div><div class="admin-actions"><button class="btn" data-act="adminLogout">Keluar Admin</button><button class="btn primary" data-act="adminClose">Tutup</button></div></div></div>`;
-  return `<div class="admin-layer" data-act="adminClose"><div class="admin-box" onclick="event.stopPropagation()"><h2>Login Admin</h2><p class="muted">Masuk khusus pengelola PLAPI.</p><form data-form="admin" novalidate><div id="adminErr"></div><div class="field"><label for="adminUser">Username</label><input id="adminUser" name="username" autocomplete="username" required></div><div class="field"><label for="adminPass">Password</label><input id="adminPass" name="password" type="password" autocomplete="current-password" required></div><div class="admin-actions"><button type="button" class="btn" data-act="adminClose">Batal</button><button class="btn primary">Login Admin</button></div></form></div></div>`;
-}
-
-function landing(){
-  return `<div class="land landing-v2">
-    <header class="land-top"><a class="logo" href="#top" aria-label="PLAPI">${mascot(34)}<span>PL<b>API</b></span></a>
-      <nav class="landing-nav"><a href="#keunggulan">Keunggulan</a></nav>
-      <div class="auth-top-actions"><button class="btn sm sky" data-act="mode" data-id="masuk">Masuk</button><button class="btn sm primary" data-act="mode" data-id="daftar">Daftar Gratis</button></div>
-    </header>
-    <section class="hero2 landing-hero" id="top"><div class="hero-copy">
-      <span class="hero-kicker">✦ Platform Kolaborasi Brand &amp; Creator</span>
-      <h1>Kolaborasi Brand,<br>Tumbuh Bersama,<br><span>Raih Cuan Lebih Besar!</span></h1>
-      <p class="lead">Mulai dari sample gratis, campaign berbayar, hingga kesempatan kerja sama eksklusif bersama brand favorit.</p>
-      <div class="hero-actions"><button class="btn primary" data-act="mode" data-id="daftar">Daftar Gratis →</button><a class="btn outline" href="#keunggulan">✧ Lihat Keunggulan</a></div>
-    </div><div class="hero-art"><div class="mascot-big">${mascot(210)}</div><span class="float-icon float-check">☑</span><span class="float-icon float-rp">Rp</span><span class="float-icon float-up">↗</span><span class="float-icon float-gift">🎁</span></div></section>
-    <section class="feature-grid landing-features" id="keunggulan">
-      <article class="step"><i>🎁</i><h3>Free Sample</h3><p>Coba produk gratis dari brand ternama.</p></article>
-      <article class="step"><i>💸</i><h3>Paid Campaign</h3><p>Buat konten dan dapatkan bayaran menarik.</p></article>
-      <article class="step"><i>💼</i><h3>Job Receh,<br>Cuan Nyata!</h3><p>Ambil job simpel seperti like, komentar, dan engagement.</p></article>
-      <article class="step"><i>🛒</i><h3>RTP Keranjang Kuning</h3><p>Bantu penjualan lewat keranjang kuning di platform.</p></article>
-    </section>
-    <section class="landing-banner"><span class="banner-bag">👛</span><div><small>SETIAP LANGKAH PUNYA NILAI</small><h2>Selesai Job,<br><b>Saldo Langsung Masuk!</b></h2></div><span class="banner-star">✦</span></section>
-    <section class="landing-auth" id="auth">${authCard()}</section>
-    <footer class="landing-footer"><span>${mascot(20)} PLAPI</span><small>Platform Kolaborasi Brand &amp; Creator</small></footer>
-  </div>${adminLock()}${adminOverlay()}`;
-}
-
-/* ---------- komponen job ---------- */
-function jobCard(u, j, lihatSaja){
-  const a = appOf(u, j.id), s = sisa(j.deadline), isNew = (u.notifs || []).some(n => n.jobId === j.id && !n.read);
-  let aksi;
-  if (a) aksi = statusChip(a);
-  else if (s.ended) aksi = '<span class="chip">Ditutup</span>';
-  else aksi = `<button class="btn primary sm" data-act="ambil" data-id="${esc(j.id)}">${lengkap(u) ? 'Ambil Job' : 'Lengkapi Profil'}</button>`;
-  return `<article class="job ${isNew?'new':''}"><div class="job-h"><div class="bav" style="background:${bavColor(j.brand)}">${esc(initial(j.brand))}</div>
-      <div class="t"><small>${j.sumber === 'admin' ? ' Job dari admin' : ' Dari brand'} · ${esc(j.brand)}</small><h3>${esc(j.judul)}</h3></div></div>
-    <div class="chips"><span class="chip ${j.platform==='TikTok'?'dark':'lilac'}">${j.platform==='TikTok'?'':''} ${j.platform}</span><span class="chip ${j.untuk==='creator'?'sky':'orange'}">${TIPE[j.untuk]?.ikon || ''} ${TIPE[j.untuk]?.nama || 'Creator & Buzzer'}</span><span class="chip">${esc(j.kategori)}</span>${j.barter?'<span class="chip lilac"> Barter</span>':''}${j.minFollowers?`<span class="chip">Min. ${num(j.minFollowers)} followers</span>`:''}</div>
-    <p class="d">${esc(j.deskripsi)}</p>
-    <div class="job-f"><div><div class="fee">${rp(j.fee)}</div></div><div class="small" style="font-weight:800">${s.ended?'⏰':'⏳'} ${s.txt}${j.kuota?` · ${num(j.kuota)} slot`:''}</div>${aksi}</div></article>`;
-}
-const STATUS = {dikirim:['wait','⏳ Menunggu review admin'], diterima:['ok','Diterima · menunggu materi'], ditolak:['bad','Belum cocok'], report_submitted:['wait','Menunggu konfirmasi admin'], report_approved:['ok','Report disetujui · belum dibayar'], paid:['ok','Sudah dibayarkan']};
-function statusChip(a){ const [c,t] = STATUS[a.status] || ['wait','Menunggu pembaruan']; return `<span class="chip ${c==='ok'?'ok':c==='bad'?'bad':'orange'}">${t}</span>`; }
-
-/* ---------- tab: dashboard ---------- */
-function tabDash(u){
-  const p = persen(u), open = myJobs(u).filter(j => !sisa(j.deadline).ended), mine = db.apps.filter(a => a.userId === u.id);
-  const ok = mine.filter(a => a.status === 'diterima'), total = ok.reduce((s,a) => s + (a.snap?.fee || 0), 0);
-  const prog = u.profil && lengkap(u);
-  const latest = [...open].sort((a,b) => b.createdAt - a.createdAt).slice(0,2);
-  return `<div class="hero-card">${mascot(96)}<div>
-      <h2>Halo, ${esc(first(u.profil?.nama || u.nama))}! </h2>
-      ${prog ? `<p>Profil kamu sudah lengkap. Ada <b>${open.length} job</b> yang bisa kamu ambil sekarang.</p><button class="btn dark" data-act="tab" data-id="job">Lihat Job Running </button>`
-             : `<p>Lengkapi profil dulu supaya bisa mengambil job. Kelengkapan kamu ${p}%.</p><div class="bar-prog" style="margin-bottom:14px"><i style="width:${p}%"></i></div><button class="btn dark" data-act="tab" data-id="profil">Lengkapi Profil </button>`}
-    </div></div>
-    ${installEvt ? '<div class="install"><span> Pasang PLAPI di perangkat ini</span><button class="btn sm primary" data-act="pasang">Pasang</button></div>' : ''}
-    ${ok.some(a => a.materials?.length) ? '<button class="btn primary block" data-act="tab" data-id="saya" style="margin-bottom:18px">📂 Materi sudah tersedia, buka di sini</button>' : ''}
-    ${panelReferral(u)}
-    <div class="stats"><div class="stat"><small>Job tersedia</small><strong>${open.length}</strong></div><div class="stat" data-act="tab" data-id="saya" style="cursor:pointer"><small>Job saya ›</small><strong>${mine.length}</strong></div>
-      <div class="stat" data-act="tab" data-id="saya" style="cursor:pointer"><small>Diterima ›</small><strong>${ok.length}</strong></div><div class="stat"><small>Fee job diterima</small><strong>${rp(total)}</strong></div></div>
-    <div class="two"><div><div class="sectitle"><h2>Campaign terbaru</h2><button class="link" data-act="tab" data-id="job">Semua →</button></div>
-        ${prog ? `<div class="jobs" style="grid-template-columns:1fr">${latest.map(j => jobCard(u,j)).join('') || '<div class="empty"><div class="em"></div><h3>Belum ada job</h3><p class="muted">Kami kabari lewat notifikasi begitu brand membuat campaign.</p></div>'}</div>`
-               : '<div class="empty"><div class="em"></div><h3>Job terkunci</h3><p class="muted" style="margin-bottom:12px">Lengkapi profil untuk membuka job.</p><button class="btn primary" data-act="tab" data-id="profil">Isi Profil</button></div>'}</div>
-      <div><div class="card"><h2 style="font-size:20px;margin-bottom:8px">Checklist profil</h2>${wajib(u).map(x => `<div class="check ${x.ok?'done':''}"><i>${x.ok?'':''}</i><span>${x.l}</span></div>`).join('')}</div>
-        <div class="card flat" style="margin-top:16px;background:var(--sky)"><b> Notifikasi campaign</b><p class="small" style="margin:4px 0 10px">${notifStatusText()}</p>${notifButton()}</div>
-        ${CONFIG.modeUji ? demoPanel() : ''}</div></div>`;
-}
-function notifStatusText(){
-  if (!('Notification' in window)) return 'Browser ini belum mendukung notifikasi perangkat. Notifikasi di dalam aplikasi tetap aktif.';
-  return {granted:'Aktif. Notifikasi muncul saat aplikasi terbuka atau berjalan di latar belakang.', denied:'Diblokir. Aktifkan lewat pengaturan situs di browser.', default:'Aktifkan agar campaign baru muncul sebagai notifikasi perangkat.'}[Notification.permission];
-}
-const notifButton = () => ('Notification' in window && Notification.permission === 'default') ? '<button class="btn sm primary" data-act="izin">Aktifkan Notifikasi</button>' : '';
-function demoPanel(){
-  return `<div class="card flat" style="margin-top:16px;background:var(--lilac)"><b> Mode uji</b><p class="small" style="margin:4px 0 10px">Aplikasi brand belum tersambung. Tombol ini meniru brand yang membuat campaign.</p>
-    <div class="acts" style="display:grid;gap:8px"><button class="btn sm primary" data-act="simBaru">Simulasi campaign baru</button><button class="btn sm" data-act="simTerima">Simulasi job diterima admin</button></div></div>`;
-}
-
-/* ---------- tab: profil ---------- */
-const cartPills = (name, val, off) => `<div class="pills ${off?'off':''}" id="pills_${name}">${['Ada','Tidak ada'].map(o => `<label class="pill"><input type="radio" name="${name}" value="${o}" ${val===o?'checked':''}><span>${o==='Ada'?' ':''}${o}</span></label>`).join('')}</div>`;
-function socialBlock(kind, p, cartName){
-  const v = p[kind] ?? '', S = SOC[kind];
-  return `<div class="card" style="margin-bottom:18px"><h2 style="font-size:20px;margin-bottom:10px">${S.ikon} ${S.nama}</h2>
-    <div class="field"><label for="f_${kind}">Link ${S.nama}</label><input id="f_${kind}" name="${kind}" type="text" inputmode="url" data-social="${kind}" placeholder="${S.contoh}" value="${esc(v)}" autocapitalize="off" autocomplete="off">
-      <div class="hint">Isi tanda <b>-</b> jika tidak punya.</div><div id="pv_${kind}">${preview(kind, v)}</div></div>
-    ${cartName ? `<div class="field" style="margin:0"><span class="lbl">Keranjang kuning</span>${cartPills(cartName, p[cartName], v.trim() === '-')}</div>` : ''}</div>`;
-}
-function tabProfil(u){
-  const p = u.profil || {}, pr = persen(u);
-  return `<div class="pagehead"><div><h1>Profil kamu </h1><div class="muted">Semua kolom wajib diisi. Jika tidak ada, isi tanda <b>-</b></div></div><span class="chip ${pr===100?'ok':'orange'}">${pr}% lengkap</span></div>
-    <form data-form="profil" novalidate><div id="err"></div>
-    <div class="two"><div>
-      <div class="card" style="margin-bottom:18px"><h2 style="font-size:20px;margin-bottom:10px"> Data diri</h2>
-        ${input('nama','Nama lengkap','text',`value="${esc(p.nama ?? '')}" autocomplete="name"`)}
-        ${input('wa','No. WhatsApp aktif','tel',`value="${esc(p.wa ?? '')}" inputmode="tel" autocomplete="tel"`,' Pastikan nomor tidak salah. Hanya admin PLAPI yang bisa melihat nomor ini untuk menghubungi kamu.')}
-        ${isCreator(u) ? `<div class="field" style="margin:0"><span class="lbl">Apakah kamu menerima barter produk?</span><div class="pills">${['Ya','Tidak'].map(o => `<label class="pill"><input type="radio" name="barter" value="${o}" ${p.barter===o?'checked':''}><span>${o==='Ya'?' ':''}${o}</span></label>`).join('')}</div></div>` : ''}
-      </div>
-      ${socialBlock('shopee', p)}${socialBlock('threads', p)}</div>
-      <div>${socialBlock('tiktok', p, 'tiktokCart')}${socialBlock('instagram', p, 'igCart')}</div></div>
-    <div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:6px">Akun tambahan</h2><p class="muted small">Punya akun lain? Tekan tombol di bawah, pilih platform, lalu isi linknya.</p>
-      <div id="akunList">${(p.akunTambahan||[]).map(akunRow).join('')}</div>
-      <button type="button" class="btn" data-act="akunMenu">+ Tambah akun</button>
-      <div id="akunPilih" hidden style="display:none;gap:8px;flex-wrap:wrap;margin-top:10px">${Object.keys(AKUN).map(n => `<button type="button" class="btn sm" data-act="akunAdd" data-id="${n}">${n}</button>`).join('')}</div></div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap"><button class="btn primary">Simpan Profil </button><button type="button" class="btn" data-act="keluar">Keluar</button></div></form>`;
-}
-
-/* ---------- tab: job running ---------- */
-function tabJob(u){
-  if (!myJobs(u).length) return `<div class="pagehead"><h1>Pilihan Job</h1></div><div class="empty"><h3>Belum tersedia</h3><p class="muted">Pilihan job belum tersedia karena admin belum menginput job. Silakan cek kembali nanti.</p></div>`;
-  return `<div class="pagehead"><div><h1>Job Running </h1><div class="muted">Semua campaign dapat dilihat. ${lengkap(u) ? 'Profil lengkap, kamu bisa mengambil job.' : `Lengkapi profil (${persen(u)}%) untuk mengambil job.`}</div></div></div>
-    ${Source.isDemo() ? '<div class="note">Ini job <b>contoh</b> untuk tampilan. Job asli muncul setelah PLAPI tersambung ke aplikasi brand.</div>' : ''}
-    <div class="filters"><div class="field"><input id="q" type="search" placeholder=" Cari job atau brand…" value="${esc(F.q)}" aria-label="Cari"></div>
-      <div class="seg">${['','TikTok','Instagram','Shopee','Facebook','YouTube','Threads'].map(k => [k, k || 'Semua']).map(([k,l]) => `<button class="${F.plat===k?'on':''}" data-act="plat" data-id="${k}">${l}</button>`).join('')}</div>
-      <div class="field"><select data-sort aria-label="Urutkan"><option value="baru" ${F.sort==='baru'?'selected':''}>Terbaru</option><option value="fee" ${F.sort==='fee'?'selected':''}>Fee tertinggi</option><option value="dl" ${F.sort==='dl'?'selected':''}>Deadline terdekat</option></select></div></div>
-    <div class="jobs" id="joblist">${jobListHTML(u)}</div>`;
-}
-function jobListHTML(u){
-  const q = F.q.trim().toLowerCase();
-  const l = myJobs(u).filter(j => !sisa(j.deadline).ended || appOf(u,j.id))
-    .filter(j => !q || (j.judul + ' ' + j.brand + ' ' + j.kategori).toLowerCase().includes(q)).filter(j => !F.plat || j.platform === F.plat)
-    .sort((a,b) => F.sort === 'fee' ? b.fee - a.fee : F.sort === 'dl' ? a.deadline.localeCompare(b.deadline) : b.createdAt - a.createdAt);
-  return l.map(j => jobCard(u,j)).join('') || '<div class="empty" style="grid-column:1/-1"><div class="em"></div><h3>Tidak ada job yang cocok</h3><p class="muted">Coba ubah kata kunci atau filter.</p></div>';
-}
-
-/* ---------- materi & jenis report ---------- */
-const isEngagementJob = a => /like|komen|comment|follow/i.test(String((a.snap||{}).kategori||'')+' '+String((a.snap||{}).judul||''));
-const platformKey = a => String(a.snap?.platform || a.data?.platform || '').toLowerCase();
-const materialValue = (m, ...keys) => { for (const k of keys) if (m && m[k] != null && String(m[k]).trim()) return String(m[k]); return ''; };
-const firstUrl = v => (String(v).match(/https?:\/\/\S+/i) || [v])[0];
-function renderMaterial(m, i, upload){
-    const link=materialValue(m,'link','driveLink','materiLink','url');
-    const teks=materialValue(m,'teks','caption','teksVideo','komentar','copyText');
-    const produk=materialValue(m,'produk','productLink','tautanProduk');
-    const ket=materialValue(m,'keterangan','note','keteranganTambahan');
-    return `<div class="card flat" style="margin:10px 0;background:var(--sky)"><b>MATERI ${i+1}</b>
-      <p class="small" style="margin-top:8px"><b>LINK DRIVE / LINK MATERI:</b><br>${link?`<a href="${esc(normUrl(link)||link)}" target="_blank" rel="noopener">${esc(link)}</a>`:'-'}</p>
-      <p class="small" style="margin-top:8px"><b>CAPTION / TEKS VIDEO / KOMEN (TINGGAL COPAS):</b><br>${esc(teks||'-').replace(/\n/g,'<br>')}</p>
-      ${teks?`<button class="btn sm" type="button" data-act="copyText" data-id="${esc(teks)}">SALIN TEKS</button>`:''}
-      <p class="small" style="margin-top:8px"><b>TAUTKAN PRODUK:</b><br>${produk?`<a href="${esc(normUrl(firstUrl(produk))||firstUrl(produk))}" target="_blank" rel="noopener">${esc(produk)}</a>`:'-'}</p>
-      <p class="small" style="margin-top:8px"><b>KETERANGAN TAMBAHAN:</b><br>${esc(ket||'-')}</p>
-      ${upload}</div>`;
-}
-/* Username diambil dari link akun yang dipakai saat melamar (link pendek tidak memuat username). */
-const tiktokUser = link => { const m = String(link || '').match(/tiktok\.com\/@([A-Za-z0-9._]+)/i); return m ? '@' + m[1] : ''; };
-/* ---------- tab: job saya ---------- */
-function tabSaya(u){
-  const mine = db.apps.filter(a => a.userId === u.id).sort((a,b) => b.at - a.at);
-  return `<div class="pagehead"><div><h1>Job Saya</h1><p class="muted">Materi, laporan pengerjaan, dan status pembayaran.</p></div></div>
-    ${mine.length ? `<div class="jobs">${mine.map(a => {
-      const s = a.snap || {}, d = a.data || {}, mats = Array.isArray(a.materials) ? a.materials : [];
-      const report = a.report || {};
-      const platform = platformKey(a);
-      const isTaskEngagement = isEngagementJob(a);
-      const reports = a.reports || {};
-      const uname = tiktokUser(d.link);
-      const needSs = isTaskEngagement || a.wajibSs;
-      const repForm = i => reports[i] && reports[i].status !== 'revisi' ? `<div class="note" style="margin:14px 0 0">Report ${i+1}: <b>${reports[i].status === 'setuju' ? 'DITERIMA' : 'Menunggu pemeriksaan'}</b></div>` : `<form data-form="report" data-id="${esc(a.id)}" style="margin-top:14px;padding-top:14px;border-top:2px dashed #cfc8e6"><h3 style="font-size:16px;margin-bottom:10px">UPLOAD HASIL PENGERJAAN</h3><input type="hidden" name="mi" value="${i}">
-        <div class="field"><label>Username ${esc(s.platform || 'TikTok')}</label><input type="text" name="username" required placeholder="@username" value="${esc(uname)}" ${uname ? 'readonly' : ''}></div>
-        ${isTaskEngagement ? '' : '<div class="field"><label>Link Posting</label><input name="postLink" type="url" placeholder="https://..." required></div>'}
-        ${needSs ? '<div class="field"><label>Screenshot (wajib)</label><input name="proof" type="file" accept="image/*" required></div>' : ''}
-        <button class="btn primary block">Kirim Report ${i+1}</button></form>`;
-      const materialHTML = mats.map((m,i) => renderMaterial(m, i, repForm(i))).join('');
-      const reportForm = '';
-      return `<article class="job"><div class="job-h"><div class="bav" style="background:${bavColor(s.brand)}">${esc(initial(s.brand))}</div><div class="t"><small>${esc(s.brand)}</small><h3>${esc(s.judul)}</h3></div></div>
-        <div class="chips"><span class="chip">${esc(s.platform)}</span><span class="chip">${num(d.followers || 0)} followers</span>${d.gmv != null ? `<span class="chip sky">GMV ${rp(d.gmv)}</span>` : ''}${d.cart ? `<span class="chip">${esc(d.cart)}</span>` : ''}</div>
-        <p class="small muted">Diambil ${jam(a.at)}${a.sync === 'pending' ? ' · menunggu terkirim ke server' : ''}</p>
-        <div class="job-f"><div class="fee">${rp(s.fee || 0)}</div>${a.status === 'diterima' && mats.length ? '<span class="chip">Diterima · materi tersedia</span>' : statusChip(a)}</div>
-        <button class="btn sm" type="button" data-act="again" data-id="${esc(a.jobId)}">+ Daftar lagi pakai akun lain</button>
-        ${a.status === 'diterima' ? `<div class="note"><b>${mats.length?'MATERI TERSEDIA ! Langsung gas upload yaa':'MATERI SEDANG DISIAPKAN'}</b><br>${mats.length?'Materi dari admin sudah tersedia. Buka materi sebelum mulai mengerjakan.':'Mohon ditunggu, materi sedang disiapkan brand! Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin nantinya.'}</div>${mats.length ? `<button class="btn primary block" type="button" data-act="toggleMaterials" data-id="${esc(a.id)}">📂 Ambil Materi (${mats.length})</button><div id="materials_${esc(a.id)}" hidden><h3 style="font-size:17px;margin-top:12px">MATERI CAMPAIGN</h3>${materialHTML}</div>${reportForm}` : ''}` : ''}
-        ${a.status === 'report_approved' ? `<div class="note">Report disetujui admin. Fee ${rp(s.fee||0)} tercatat di saldo dengan status belum dibayar.</div>` : ''}
-      </article>`;
-    }).join('')}</div>` : '<div class="empty"><div class="em"></div><h3>Belum ada job diambil</h3><p class="muted" style="margin:4px 0 14px">Yuk cari job yang cocok.</p><button class="btn primary" data-act="tab" data-id="job">Lihat Job Running</button></div>'}
-    ${panelReferral(u)}`;
-}
-/* ---------- portal ambil job ---------- */
-let again = null;
-const linkKey = v => String(v || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/(\?(?!id=).*|\/+)$/, '').replace(/\/+$/, '');
-function portalView(u, j){
-  const a = again === j.id ? null : appOf(u, j.id), s = sisa(j.deadline), p = u.profil || {};
-  if (a && a.status === 'diterima') return tabSaya(u);
-  const left = `<div class="card"><div class="job-h"><div class="bav" style="background:${bavColor(j.brand)}">${esc(initial(j.brand))}</div><div class="t"><small>${j.sumber==='admin'?' Job dari admin':' Dari brand'} · ${esc(j.brand)}</small><h2 style="font-size:24px;line-height:1.2">${esc(j.judul)}</h2></div></div>
-    <div class="chips" style="margin:14px 0"><span class="chip ${j.platform==='TikTok'?'dark':'lilac'}">${j.platform}</span><span class="chip ${j.untuk==='creator'?'sky':'orange'}">${TIPE[j.untuk]?.nama || 'Creator & Buzzer'}</span><span class="chip">${esc(j.kategori)}</span>${j.barter?'<span class="chip lilac"> Barter produk</span>':''}</div>
-    <p>${esc(j.deskripsi)}</p>
-    <div class="kv"><div><span>Fee</span>${rp(j.fee)}</div><div><span>Batas pendaftaran</span>${tgl(j.deadline)} · ${s.txt}</div>${j.kuota?`<div><span>Kuota</span>${num(j.kuota)} orang</div>`:''}${j.minGmv?`<div><span>Minimal GMV</span>${rp(j.minGmv)}</div>`:''}${j.minFollowers?`<div><span>Minimal followers</span>${num(j.minFollowers)}</div>`:''}</div>
-    ${j.ketentuan.length ? `<b>Ketentuan</b><ul class="rules">${j.ketentuan.map(k => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}
-    ${j.barter && p.barter === 'Tidak' ? '<div class="note" style="margin:14px 0 0"> Job ini memakai barter produk, sedangkan di profil kamu menjawab <b>tidak menerima barter</b>.</div>' : ''}</div>`;
-  let right;
-  if (a?.justSent) right = `<div class="card success"><div class="em"></div><h2>Job berhasil diambil!</h2><p class="muted" style="margin:6px 0 16px">Data kamu sudah masuk. Admin PLAPI akan meninjau dan menghubungi lewat WhatsApp jika kamu terpilih.</p><button class="btn primary" data-act="tab" data-id="saya">Lihat Job Saya</button></div>`;
-  else if (a) right = `<div class="card success"><div class="em"></div><h2>Kamu sudah mengambil job ini</h2><div style="margin:12px 0">${statusChip(a)}</div><button class="btn" data-act="tab" data-id="saya">Lihat Job Saya</button></div>`;
-  else if (s.ended) right = '<div class="card success"><div class="em">⏰</div><h2>Job sudah ditutup</h2></div>';
-  else {
-    const kind = j.platform.toLowerCase(), hasCart = kind === 'tiktok' || kind === 'shopee', link = p[kind] && p[kind] !== '-' ? p[kind] : '';
-    right = `<div class="card"><h2 style="font-size:22px;margin-bottom:12px">Isi data pengambilan job</h2>
-      <form data-form="ambil" data-id="${esc(j.id)}" novalidate><div id="err"></div>
-      <div class="field"><label>Nama</label><input type="text" name="nama" value="${esc(p.nama)}" readonly></div>
-      <div class="field"><label>No. WhatsApp<span class="lock"> hanya admin yang melihat</span></label><input type="text" value="+${esc(p.wa)}" readonly></div>
-      <div class="field"><label for="f_link">Link ${j.platform}</label><input id="f_link" name="link" type="text" inputmode="url" data-social="${kind}" value="${esc(link)}" placeholder="${SOC[kind].contoh}" autocapitalize="off"><div id="pv_${kind}">${preview(kind, link)}</div></div>
-      <div class="field"><label for="f_fol">Followers</label><input id="f_fol" name="followers" type="number" inputmode="numeric" min="0" placeholder="contoh: 12500"></div>
-      ${(hasCart && j.untuk === 'creator') || j.minGmv > 0 ? '<div class="field"><label for="f_gmv">GMV (Rp)</label><input id="f_gmv" name="gmv" type="number" inputmode="numeric" min="0" placeholder="contoh: 5000000"><div class="hint">Isi 0 jika belum ada.</div></div>' : ''}
-      ${hasCart ? `<div class="field"><span class="lbl">Keranjang kuning</span>${cartPills('cart', kind === 'tiktok' ? p.tiktokCart : '')}</div>` : ''}
-      <label class="agree"><input type="checkbox" name="bersedia"><span>Saya bersedia mengikuti job ini sesuai ketentuan brand.</span></label>
-      <button class="btn primary block" style="margin-top:18px">Kirim & Ambil Job </button></form></div>`;
+async function wallet(req, env, path, ctx) {
+  const b = await req.json().catch(() => ({}));
+  const userId = str(b.userId, 60), key = str(b.key, 100);
+  if (!userId || key.length < 20) return json({ error: 'Data tidak lengkap' }, 400);
+  const hash = await hmac(env.TOKEN_SECRET, key);
+  await env.DB.prepare("INSERT OR IGNORE INTO accounts (user_id,key_hash,data) VALUES (?,?,'{}')").bind(userId, hash).run();
+  const acc = await env.DB.prepare('SELECT key_hash,data FROM accounts WHERE user_id=?').bind(userId).first();
+  if (!String(acc.key_hash).split(',').some(k => safeEq(k, hash))) return json({ error: 'Akses ditolak. Hubungi admin.' }, 403);
+  const data = parse(acc.data);
+  if (path === '/wallet/save') {
+    const rek = r => ({ bank: str(r?.bank, 30), nomor: str(r?.nomor, 30).replace(/[^\d]/g, ''), nama: str(r?.nama, 100) });
+    const clean = { dana: rek(b.dana), banks: (Array.isArray(b.banks) ? b.banks : []).slice(0, 2).map(rek) };
+    await env.DB.prepare('UPDATE accounts SET data=? WHERE user_id=?').bind(JSON.stringify(clean), userId).run();
+    return json({ ok: true });
   }
-  return `<div class="pagehead"><button class="btn sm" data-act="tutup">← Kembali</button></div><div class="portal">${left}${right}</div>`;
+  if (path === '/wallet/withdraw') {
+    const r = b.method === 'dana' ? data.dana : b.method === 'bank0' ? data.banks?.[0] : b.method === 'bank1' ? data.banks?.[1] : null;
+    if (!r?.nomor || !r.nama || (b.method !== 'dana' && !r.bank)) return json({ error: 'Lengkapi dan simpan rekening tujuan dulu' }, 400);
+    const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const res = await env.DB.prepare(`INSERT INTO payouts (id,user_id,amount,method,account,holder,status,at) SELECT ?2,?1,${SALDO},?3,?4,?5,'diminta',?6 WHERE ${SALDO} > 0`)
+      .bind(userId, id, b.method === 'dana' ? 'DANA' : r.bank, r.nomor, r.nama, Date.now()).run();
+    if (!res.meta.changes) return json({ error: 'Saldo belum tersedia' }, 400);
+    ctx.waitUntil(notifyAdmin(env, { title: 'Permintaan pencairan', body: r.nama + ' menunggu pembayaran', tag: id }));
+    return json({ ok: true });
+  }
+  const saldo = (await env.DB.prepare(`SELECT ${SALDO} AS s`).bind(userId).first()).s;
+  const { results } = await env.DB.prepare('SELECT amount,method,status,at,paid_at FROM payouts WHERE user_id=? ORDER BY at DESC LIMIT 20').bind(userId).all();
+  return json({ saldo, dana: data.dana || {}, banks: data.banks || [], riwayat: results });
 }
 
-/* ---------- panel notifikasi ---------- */
-function panelView(u){
-  const n = u.notifs || [];
-  return `<div class="sheet" data-act="tutupPanel"><div class="sheet-in" onclick="event.stopPropagation()"><div class="sheet-h"><h2> Notifikasi</h2><button class="btn sm" data-act="tutupPanel">Tutup</button></div>
-    ${notifButton() ? `<div class="note">${notifStatusText()}<div style="margin-top:8px">${notifButton()}</div></div>` : ''}
-    ${n.length ? n.map(x => `<button class="nitem ${x.read?'':'unread'}" data-act="buka" data-id="${esc(x.jobId)}"><span class="ni"></span><span><b>Campaign baru: ${esc(x.judul)}</b><small>${esc(x.brand)} · ${rp(x.fee)} · ${jam(x.at)}</small></span></button>`).join('')
-      : '<div class="empty"><div class="em"></div><h3>Belum ada notifikasi</h3><p class="muted">Campaign baru dari brand akan muncul di sini.</p></div>'}</div></div>`;
+/* ---------- fee per tugas ---------- */
+/* Status fee milik satu anggota. Lunas = ditransfer per tugas (id fee-<appId>)
+   atau tertutup pencairan saldo yang sudah dibayar (dihitung dari fee terlama). */
+async function feeUser(env, userId) {
+  const { results: e } = await env.DB.prepare('SELECT app_id, amount, judul, at FROM earnings WHERE user_id=? ORDER BY at').bind(userId).all();
+  const { results: p } = await env.DB.prepare("SELECT id, amount, paid_at FROM payouts WHERE user_id=? AND status='dibayar' ORDER BY paid_at").bind(userId).all();
+  const direct = new Map(p.filter(x => x.id.startsWith('fee-')).map(x => [x.id.slice(4), x.paid_at]));
+  const lain = p.filter(x => !x.id.startsWith('fee-'));
+  let pool = lain.reduce((s, x) => s + x.amount, 0);
+  return new Map(e.map(x => {
+    let paidAt = direct.get(x.app_id) || null;
+    if (!paidAt && pool >= x.amount) { pool -= x.amount; paidAt = lain[lain.length - 1].paid_at; }
+    return [x.app_id, { amount: x.amount, judul: x.judul, at: x.at, paidAt }];
+  }));
 }
 
-/* ---------- shell ---------- */
-function tabGroup(){ return `<div class="pagehead"><div><h1>Grup PLAPI</h1><p class="muted">Gabung komunitas untuk menerima informasi dan update PLAPI.</p></div></div><div class="card"><h2>Komunitas PLAPI</h2><p class="muted">Tekan tombol di bawah untuk membuka tautan undangan grup WhatsApp PLAPI.</p><button class="btn primary" data-act="joinGroup">Gabung Grup PLAPI</button></div>`; }
-const TABS = [['dash','','Beranda'],['job','','Pilihan Job'],['saya','','Job Saya'],['group','','Grup PLAPI'],['profil','','Profil']];
-function shell(u){
-  const j = portal && jobs.find(x => x.id === portal);
-  const body = j ? portalView(u, j) : tab === 'dash' ? tabDash(u) : tab === 'profil' ? tabProfil(u) : tab === 'job' ? tabJob(u) : tab === 'group' ? tabGroup() : tabSaya(u);
-  const n = unread(u);
-  return `<header class="bar"><div class="bar-in"><div class="logo" style="font-size:24px">${mascot(34)}PL<b>API</b></div>
-      <nav class="tabsnav" aria-label="Menu">${TABS.map(([k,i,l]) => `<button class="${tab===k&&!portal?'on':''}" data-act="tab" data-id="${k}">${i} ${l}</button>`).join('')}</nav>
-      <div class="bar-r"><button class="iconbtn" data-act="panel" aria-label="Notifikasi, ${n} belum dibaca">${n ? `<i class="badge">${n}</i>` : ''}</button><button class="btn sm" data-act="keluar">Keluar</button></div></div></header>
-    <main class="page">${body}</main>
-    <nav class="bottom" aria-label="Menu">${TABS.map(([k,i,l]) => `<button class="${tab===k&&!portal?'on':''}" data-act="tab" data-id="${k}"><span>${i}</span>${l.replace('Job Running','Job')}</button>`).join('')}</nav>
-    ${panel ? panelView(u) : ''}${adminLock()}${adminOverlay()}`;
-}
-async function refreshWalletPanel(u){
-  const status = document.getElementById('walletStatus');
-  if (Source.isDemo()) { if(status) status.textContent = 'Mode demo: rekening hanya dapat disimpan setelah backend PLAPI tersambung.'; return; }
-  let key = ''; try { key = localStorage.getItem('plapi.kunci.' + u.id) || ''; } catch {}
-  if (key.length < 20) { if(status) status.textContent = 'Silakan keluar lalu masuk kembali untuk mengaktifkan pengelolaan saldo.'; return; }
+/* ---------- catatan error untuk tab Debug (200 terbaru, tanpa email & nomor) ---------- */
+async function logErr(env, src, msg) {
   try {
-    const r = await fetch(apiBase() + '/wallet', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({userId:u.id,key})});
-    const d = await r.json(); if(!r.ok) throw new Error(d.error || 'Saldo belum dapat dimuat');
-    const set = (n,v) => { const el=document.querySelector(`[data-form="walletSave"] [name="${n}"]`); if(el && !el.value) el.value=v||''; };
-    set('danaNomor',d.dana?.nomor); set('danaNama',d.dana?.nama);
-    set('bank0Bank',d.banks?.[0]?.bank); set('bank0Nomor',d.banks?.[0]?.nomor); set('bank0Nama',d.banks?.[0]?.nama);
-    set('bank1Bank',d.banks?.[1]?.bank); set('bank1Nomor',d.banks?.[1]?.nomor); set('bank1Nama',d.banks?.[1]?.nama);
-    const b = document.getElementById('walletStatus'); if(b) b.textContent = `Saldo server: ${rp(d.saldo)} · Riwayat pencairan: ${(d.riwayat||[]).length}`;
-  } catch(e) { if(status) status.textContent = e.message; }
-}
-
-/* Dipakai pembaruan otomatis: jangan gambar ulang saat pengguna sedang mengisi form. */
-function renderAman(){ if (!document.querySelector('main form[data-dirty]')) render(); }
-function render(){
-  const u = me();
-  $('#root').innerHTML = u ? shell(u) : landing();
-  if (u && panel){ (u.notifs || []).forEach(n => n.read = true); save(); }
-  if (u && tab === 'dash') refreshWalletPanel(u);
-}
-
-/* ================= AKSI ================= */
-function bukaPortal(id){ portal = id; panel = false; history.pushState({portal:id}, ''); render(); scrollTo(0,0); }
-const A = {
-  adminOpen(){ location.href = 'admin.html'; },
-  adminClose(){ adminModal = false; render(); },
-  adminLogout(){ adminLoggedIn = false; adminModal = false; render(); },
-  mode: id => { authMode = id; render(); },
-  toggleReferral(){ const el = $('#referralBox'); if (el) el.hidden = !el.hidden; },
-  copyReferral(){ const u=me(); if (!u?.referralCode) return; navigator.clipboard?.writeText(u.referralCode).then(()=>toast('Kode referral berhasil disalin.')).catch(()=>toast('Kode referral: '+u.referralCode)); },
-  again: id => { again = id; bukaPortal(id); },
-  toggleMaterials: id => { const el=document.getElementById('materials_'+id); if(el){el.hidden=!el.hidden; const b=document.querySelector(`[data-act=\"toggleMaterials\"][data-id=\"${CSS.escape(id)}\"]`); if(b)b.textContent=el.hidden?'📂 Ambil Materi':'Tutup Materi';} },
-  copyText: text => { const v=text.replace(/&#10;/g,'\n'); navigator.clipboard?.writeText(v).then(()=>toast('Teks materi berhasil disalin.')).catch(()=>toast('Tidak dapat menyalin otomatis.')); },
-  togglePassword: id => { const el=document.getElementById('f_'+id); const btn=document.querySelector(`[data-act="togglePassword"][data-id="${id}"]`); if(!el||!btn)return; el.type=el.type==='password'?'text':'password'; btn.textContent=el.type==='password'?'Lihat':'Sembunyikan'; },
-  tipe: id => { authType = id; },
-  tab: id => { portal = null; panel = false; tab = id; render(); scrollTo(0,0); },
-  joinGroup(){ if(CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl,'_blank','noopener'); else toast('Tautan undangan grup belum diatur admin PLAPI.'); },
-  keluar(){ sid = null; store.set('plapi.session', null); portal = null; panel = false; tab = 'dash'; render(); },
-  plat: id => { F.plat = id; render(); },
-  ambil: id => { if (!lengkap(me())) { A.tab('profil'); return toast('Lengkapi profil dulu ya '); } bukaPortal(id); },
-  tutup(){ if (history.state?.portal) history.back(); else { portal = null; render(); } },
-  panel(){ panel = true; render(); },
-  tutupPanel(){ panel = false; render(); },
-  buka(id){ if (jobs.some(j => j.id === id)) { if (!lengkap(me())) { A.tab('profil'); return toast('Lengkapi profil dulu ya '); } bukaPortal(id); } },
-  async izin(){ try { await Notification.requestPermission(); } catch {} render(); },
-  async pasang(){ if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; render(); },
-  simBaru(){
-    const r = DEMO_BARU[Math.floor(Math.random() * DEMO_BARU.length)], id = 'demo' + uid();
-    (db.demoJobs ||= []).push({id, untuk:r[0], platform:r[1], kategori:r[2], judul:r[3], brand:r[4], sumber:'brand', fee:r[5], kuota:20, minFollowers:r[6], barter:false, deadline:iso(5), deskripsi:'Campaign baru dari brand (simulasi). Ikuti arahan konten sesuai brief.', ketentuan:['Ikuti brief brand','Konten tayang sebelum batas waktu'], createdAt:Date.now()});
-    save(); refreshJobs();
-  },
-  simTerima(){ const a = db.apps.find(x => x.userId === sid && x.status === 'dikirim'); if (!a) return toast('Belum ada job yang menunggu review.'); a.status = 'diterima'; save(); toast(' Job diterima admin (simulasi)'); render(); }
-};
-A.akunMenu = () => { tandaiProfil(); const m = $('#akunPilih'); m.hidden = !m.hidden; m.style.display = m.hidden ? 'none' : 'flex'; };
-A.akunAdd = nama => { $('#akunList').insertAdjacentHTML('beforeend', akunField(nama, '')); A.akunMenu(); tandaiProfil(); $('#akunList').lastElementChild.querySelector('input').focus(); };
-document.addEventListener('click', e => { const x = e.target.closest('[data-act="akunDel"]'); if (x){ tandaiProfil(); x.closest('[data-akun]').remove(); } });
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && el.type !== 'radio') A[el.dataset.act]?.(el.dataset.id); });
-document.addEventListener('change', e => {
-  if (e.target.name === 'tipe') authType = e.target.value;
-  if (e.target.matches('[data-sort]')){ F.sort = e.target.value; const l = $('#joblist'); if (l) l.innerHTML = jobListHTML(me()); }
-});
-document.addEventListener('input', e => {
-  const t = e.target;
-  const form = t.closest('main form'); if (form) form.dataset.dirty = '1';
-  if (t.id === 'q'){ F.q = t.value; const l = $('#joblist'); if (l) l.innerHTML = jobListHTML(me()); }
-  if (t.dataset.social){
-    const k = t.dataset.social, pv = $('#pv_' + k); if (pv) pv.innerHTML = preview(k, t.value);
-    const pills = $('#pills_' + (k === 'tiktok' ? 'tiktokCart' : k === 'instagram' ? 'igCart' : ''));
-    if (pills && t.name === k) pills.classList.toggle('off', t.value.trim() === '-');
-  }
-});
-const kolomSalah = m => {
-  const akun = m.match(/^Akun tambahan (\w+)/); if (akun) return $(`#akunList [data-akun="${akun[1]}"] input`);
-  const cart = m.match(/keranjang kuning (TikTok|Instagram)/); if (cart) return $(`input[name="${cart[1] === 'TikTok' ? 'tiktokCart' : 'igCart'}"]`);
-  const link = m.match(/^Link (TikTok|Shopee|Instagram|Threads)/); if (link) return $(`input[name="${link[1].toLowerCase()}"]`);
-  const k = /^Nama/.test(m) ? 'nama' : /WhatsApp/.test(m) ? 'wa' : /barter/.test(m) ? 'barter' : '';
-  return k ? $(`form[data-form="profil"] [name="${k}"]`) : null;
-};
-const err = m => {
-  const el = $('#err'); el.innerHTML = `<div class="error" role="alert">${esc(m)}</div>`;
-  const f = el.closest('form[data-form="profil"]') ? kolomSalah(m) : null;
-  if (!f) return el.scrollIntoView({block:'center'});
-  const box = f.closest('.field') || f.closest('.card');
-  box.scrollIntoView({block:'center'}); f.focus({preventScroll:true});
-  box.style.outline = '3px solid #d6382f'; box.style.outlineOffset = '4px';
-  setTimeout(() => { box.style.outline = ''; box.style.outlineOffset = ''; }, 6000);
-  toast(m);
-};
-
-document.addEventListener('submit', async e => {
-  e.preventDefault();
-  const kind = e.target.dataset.form; if (!kind) return;
-  const f = Object.fromEntries(new FormData(e.target)), u = me();
-  if (kind === 'admin'){
-    location.href = 'admin.html';
-  } else if (kind === 'daftar'){
-    const email = (f.email || '').trim().toLowerCase(), wa = normWa(f.wa || '');
-    if (!TIPE[f.tipe]) return err('Pilih dulu: Creator, Buzzer, atau Creator & Buzzer.');
-    if (!(f.nama || '').trim()) return err('Nama wajib diisi.');
-    if (!/^62\d{8,13}$/.test(wa)) return err('Nomor WhatsApp tidak valid. Contoh: 081234567890');
-    if (!/^\S+@\S+\.\S+$/.test(email)) return err('Email tidak valid.');
-    if ((f.pass || '').length < 8) return err('Password minimal 8 karakter.');
-    if (f.pass !== f.pass2) return err('Password dan ulangi password tidak sama.');
-    if (db.users.some(x => x.email === email)) return err('Email sudah terdaftar. Jangan daftar lagi: pilih Masuk, atau ketuk Lupa password di halaman Masuk.');
-    const kodeReferral = String(f.referral || '').trim().toUpperCase();
-    if (kodeReferral && !cariPemilikReferral(kodeReferral, null)){
-      /* pemilik kode biasanya ada di HP lain: tanyakan ke server */
-      let ada = false;
-      if (!Source.isDemo()) try {
-        const r = await fetch(apiBase() + '/referral?kode=' + encodeURIComponent(kodeReferral));
-        if (!r.ok) throw 0;
-        ada = (await r.json()).ada;
-      } catch { return err('Kode referral belum bisa diperiksa. Coba lagi, atau kosongkan dulu.'); }
-      if (!ada) return err('Kode referral tidak ditemukan. Periksa kembali kode yang dimasukkan.');
-    }
-    const nu = {id:uid(), tipe:f.tipe, nama:f.nama.trim(), wa, email, passHash: await hash(f.pass), profil:{nama:f.nama.trim(), wa}, notifs:[], referredByCode:kodeReferral || null, wallet:{saldo:0,transaksi:[]}};
-    if (!Source.isDemo() && await syncAuth(nu) === 409) return err('Email sudah terdaftar. Jangan daftar lagi: pilih Masuk, atau ketuk Lupa password di halaman Masuk.');
-    db.users.push(nu); save(); sid = nu.id; store.set('plapi.session', sid); tab = 'profil'; render(); cekJobBaru(); syncMember();
-    toast(' Akun berhasil dibuat! Selamat bergabung di PLAPI.');
-     if (CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl, '_blank', 'noopener');
-  } else if (kind === 'lupa'){
-    const email = (f.email || '').trim().toLowerCase(), btn = e.target.querySelector('.btn.primary');
-    if (!/^\S+@\S+\.\S+$/.test(email)) return err('Email tidak valid.');
-    btn.disabled = true;
-    const r = await authApi('/auth/forgot', {email});
-    btn.disabled = false;
-    if (r.status !== 200) return err(r.error || 'Kode belum bisa dikirim. Coba lagi sebentar.');
-    resetEmail = email; authMode = 'otp'; render();
-  } else if (kind === 'otp'){
-    const otp = (f.otp || '').trim(), btn = e.target.querySelector('.btn.primary');
-    if (!/^\d{6}$/.test(otp)) return err('Kode OTP harus 6 angka.');
-    if ((f.pass || '').length < 8) return err('Password minimal 8 karakter.');
-    if (f.pass !== f.pass2) return err('Password dan ulangi password tidak sama.');
-    btn.disabled = true;
-    const passHash = await hash(f.pass), r = await authApi('/auth/reset', {email:resetEmail, otp, passHash});
-    btn.disabled = false;
-    if (r.status !== 200) return err(r.error || 'Password belum bisa diganti. Coba lagi.');
-    const x = db.users.find(v => v.email === resetEmail);
-    if (x){ x.passHash = passHash; delete x.aSync; save(); }
-    authMode = 'masuk'; render(); toast('Password berhasil diganti. Silakan masuk.');
-  } else if (kind === 'masuk'){
-    const email = (f.email || '').trim().toLowerCase(), ph = await hash(f.pass || '');
-    let x = db.users.find(v => v.email === email), r = {status:0};
-    const key = Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2, '0')).join('');
-    /* Server dicek dulu, supaya akun & password terbaru berlaku di semua perangkat. */
-    if (!Source.isDemo()) r = await authApi('/auth/login', {email, passHash:ph, key});
-    if (r.user){
-      if (x && x.id === r.user.id) x.passHash = ph;
-      else { db.users = db.users.filter(v => v.email !== email); x = r.user; db.users.push(x); }   // akun server yang dipakai
-      if (x.id === r.user.id){
-        (r.apps || []).forEach(a => { if (!db.apps.some(b => b.id === a.id)) db.apps.push(a); });
-        try { localStorage.setItem('plapi.kunci.' + x.id, key); } catch {}
-      }
-      save();
-    } else if (r.status === 401 || !x || x.passHash !== ph){
-      /* server bilang password sudah diganti: password lama di perangkat ini dihapus */
-      if (r.status === 401 && x && x.passHash === ph){ delete x.passHash; save(); }
-      if (x || r.status === 401) return err('Password salah. Kalau lupa, ketuk Lupa password.');
-      if (r.status === 0 && !Source.isDemo()) return err('Tidak bisa terhubung ke server. Coba lagi.');
-      if (r.status === 404 && r.error === 'Belum terdaftar') return err('Kalau kamu sudah pernah daftar, jangan daftar lagi. Ketuk Lupa password untuk membuat password baru. Belum pernah? Pilih Daftar.');
-      if (Source.isDemo()) return err('Akun belum terdaftar. Silakan daftar dulu.');
-      return err('Server sedang bermasalah (kode ' + r.status + '). Coba lagi.');
-    }
-    if (r.status === 404) delete x.aSync;   // server belum punya akun ini: unggah ulang
-    sid = x.id; store.set('plapi.session', sid); tab = 'dash'; render(); cekJobBaru(); refreshJobs();
-     if (CONFIG.groupInviteUrl) window.open(CONFIG.groupInviteUrl, '_blank', 'noopener');
-  } else if (kind === 'profil'){
-    const p = {nama:(f.nama || '').trim(), wa:(f.wa || '').trim(), tiktok:(f.tiktok || '').trim(), shopee:(f.shopee || '').trim(), instagram:(f.instagram || '').trim(), threads:(f.threads || '').trim(), akunTambahan:[], barter:f.barter || ''};
-    if (!p.nama) return err('Nama lengkap wajib diisi.');
-    if (!/^62\d{8,13}$/.test(normWa(p.wa))) return err('No. WhatsApp tidak valid. Contoh: 081234567890');
-    p.wa = normWa(p.wa);
-    for (const k of ['tiktok','shopee','instagram','threads']){ const m = checkLink(k, p[k]); if (m) return err(`Link ${SOC[k].nama}: ${m}`); if (p[k] !== '-') p[k] = normUrl(p[k]); }
-    for (const row of document.querySelectorAll('#akunList [data-akun]')){
-      const nama = row.dataset.akun, v = row.querySelector('input').value.trim();
-      if (!v || v === '-') continue;
-      if (!AKUN[nama]){ p.akunTambahan.push(v); continue; }
-      const url = normUrl(v);
-      if (!url || !AKUN[nama].host.test(new URL(url).hostname)) return err(`Akun tambahan ${nama}: link tidak sesuai. Contoh: ${AKUN[nama].contoh}`);
-      p.akunTambahan.push(`${nama}: ${url}`);
-    }
-    p.tiktokCart = p.tiktok === '-' ? '-' : f.tiktokCart || ''; p.igCart = p.instagram === '-' ? '-' : f.igCart || '';
-    if (!p.tiktokCart) return err('Pilih keranjang kuning TikTok: ada atau tidak ada.');
-    if (!p.igCart) return err('Pilih keranjang kuning Instagram: ada atau tidak ada.');
-    if (isCreator(u) && !p.barter) return err('Jawab dulu: apakah kamu menerima barter produk?');
-    u.profil = p; u.nama = p.nama; u.wa = p.wa;
-    if (lengkap(u) && !u.referralCode) {
-      let code = buatKodeReferral(u), base = code, n = 2;
-      while (db.users.some(x => x.id !== u.id && x.referralCode === code)) code = base + n++;
-      u.referralCode = code;
-    }
-    if (lengkap(u) && !u.profileBonusPaid) {
-      catatSaldo(u, 10, 'Bonus melengkapi profil PLAPI', `profile-${u.id}`);
-      u.profileBonusPaid = true;
-    }
-    save(); tab = 'dash'; render(); scrollTo(0,0); toast(' Profil tersimpan! Bonus Rp10 masuk ke saldo. Job sudah terbuka.'); syncMember();
-  } else if (kind === 'ambil'){
-    const j = jobs.find(x => x.id === e.target.dataset.id); if (!j || !u) return;
-    if (appOf(u, j.id) && again !== j.id) return; if (sisa(j.deadline).ended) return err('Job ini sudah ditutup.');
-    const k = j.platform.toLowerCase(), hasCart = k === 'tiktok' || k === 'shopee', m = checkLink(k, f.link, false);
-    if (m) return err(`Link ${SOC[k].nama}: ${m}`);
-    if (db.apps.some(a => a.userId === u.id && a.jobId === j.id && linkKey(a.data?.link) === linkKey(normUrl(f.link)))) return err('Link akun ini sudah dipakai di job ini. Pakai akun lain.');
-    const fol = Number(f.followers);
-    if (f.followers === '' || !Number.isFinite(fol) || fol < 0) return err('Isi jumlah followers kamu.');
-    if (fol < j.minFollowers) return err(`Followers belum memenuhi syarat. Minimal ${num(j.minFollowers)}.`);
-    const needGmv = (hasCart && j.untuk === 'creator') || j.minGmv > 0;
-    if (needGmv && (f.gmv === '' || !(Number(f.gmv) >= 0))) return err('Isi GMV kamu (0 jika belum ada).');
-    if (needGmv && Number(f.gmv) < j.minGmv) return err(`GMV belum memenuhi syarat. Minimal ${rp(j.minGmv)}.`);
-    if (hasCart && !f.cart) return err('Pilih keranjang kuning: ada atau tidak ada.');
-    if (!f.bersedia) return err('Centang dulu pernyataan bersedia mengikuti job ini.');
-    const app = {id:uid(), userId:u.id, jobId:j.id, status:'dikirim', at:Date.now(), sync:'pending', justSent:true,
-      snap:{judul:j.judul, brand:j.brand, fee:j.fee, platform:j.platform, untuk:j.untuk},
-      data:{nama:u.profil.nama, wa:u.profil.wa, email:u.email, tipe:u.tipe, platform:j.platform, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, link:normUrl(f.link), followers:fol, ...(needGmv ? {gmv:Number(f.gmv)} : {}), ...(hasCart ? {cart:f.cart} : {}), bersedia:true}};
-    again = null; db.apps.push(app); save(); render(); scrollTo(0,0);
-    toast('Pendaftaran terkirim! Mohon ditunggu, materi sedang disiapkan brand. Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin.');
-    try { if (await Source.submit(app)) app.sync = 'terkirim'; } catch {} save();
-    setTimeout(() => { delete app.justSent; save(); }, 0);
-  } else if (kind === 'walletSave') {
-    if (Source.isDemo()) return toast('Backend PLAPI belum tersambung.');
-    const key = localStorage.getItem('plapi.kunci.' + u.id) || '';
-    if (key.length < 20) return toast('Silakan login ulang untuk mengelola rekening.');
-    const body = {userId:u.id,key,
-      dana:{bank:'DANA',nomor:f.danaNomor||'',nama:f.danaNama||''},
-      banks:[{bank:f.bank0Bank||'',nomor:f.bank0Nomor||'',nama:f.bank0Nama||''},{bank:f.bank1Bank||'',nomor:f.bank1Nomor||'',nama:f.bank1Nama||''}]};
-    try {
-      const r = await fetch(apiBase()+'/wallet/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}), d=await r.json();
-      if(!r.ok) throw new Error(d.error||'Gagal menyimpan rekening');
-      toast('Rekening pencairan berhasil disimpan.');
-    } catch(e) { toast(e.message); }
-  } else if (kind === 'walletWithdraw') {
-    if (Source.isDemo()) return toast('Backend PLAPI belum tersambung.');
-    const key = localStorage.getItem('plapi.kunci.' + u.id) || '';
-    if (key.length < 20) return toast('Silakan login ulang untuk mengelola saldo.');
-    if (!confirm('Ajukan pencairan seluruh saldo yang tersedia?')) return;
-    try {
-      const r = await fetch(apiBase()+'/wallet/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:u.id,key,method:f.method})}), d=await r.json();
-      if(!r.ok) throw new Error(d.error||'Gagal mengajukan pencairan');
-      toast('Permintaan pencairan terkirim ke admin.'); refreshWalletPanel(u);
-    } catch(e) { toast(e.message); }
-  }
-});
-
-/* Form report dan sinkronisasi status transaksi. */
-document.addEventListener('submit', async e => {
-  const form=e.target;
-  if(form.dataset.form!=='report') return;
-  e.preventDefault();
-  const app=db.apps.find(x=>x.id===form.dataset.id && x.userId===sid);
-  if(!app) return toast('Data job tidak ditemukan.');
-  const fd=new FormData(form), file=fd.get('proof');
-  const isEngagement=isEngagementJob(app);
-  const postLink=String(fd.get('postLink')||'').trim();
-  if(!String(fd.get('username')||'').trim()) return toast('Username platform wajib diisi.');
-  if(!isEngagement && !/^https?:\/\//i.test(postLink)) return toast('Link posting wajib diisi dengan URL yang valid.');
-  if((isEngagement || app.wajibSs) && (!file || !file.size)) return toast('Screenshot pengerjaan wajib diunggah.');
-  let proofData='';
-  if(file && file.size){
-    if(file.size>1300000) return toast('Ukuran screenshot maksimal 1,3 MB.');
-    proofData=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>resolve('');r.readAsDataURL(file);});
-  }
-  app.report={username:String(fd.get('username')||'').trim(),postLink:isEngagement?'':postLink,proof:proofData,note:String(fd.get('note')||''),status:'submitted',statusLabel:'Menunggu konfirmasi admin',at:Date.now()};
-  const idx=+fd.get('mi')||0, rep=app.report; delete app.report;
-  if(!Source.isDemo()){
-    let ok=false; try{ok=(await fetch(apiBase()+'/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({applicationId:app.id,userId:app.userId,idx,report:rep})})).ok;}catch{}
-    if(!ok) return toast('Report gagal terkirim, coba lagi.');
-  }
-  app.reports={...app.reports,[idx]:{at:rep.at}}; save(); render();
-  toast('Report berhasil dikirim. Menunggu konfirmasi admin.');
-}, true);
-
-async function syncExtendedApplication(x,a){
-  if(!x||!a) return;
-  if(Array.isArray(x.materials)) a.materials=x.materials;
-  if('fee' in x) a.fee=x.fee;
-  if('wajibSs' in x) a.wajibSs=x.wajibSs;
-  if(x.reports) a.reports=x.reports;
-  if(x.status && ['dikirim','diterima','ditolak','report_submitted','report_approved','paid'].includes(x.status)) a.status=x.status;
-  if(x.status==='report_approved' && !a.creatorFeeCredited){
-    const owner=db.users.find(u=>u.id===a.userId);
-    if(owner){catatSaldo(owner,Number(a.snap?.fee||0),`Job ${a.snap?.judul||''}`,`job-fee-${a.id}`);a.creatorFeeCredited=true;}
-    const member=db.users.find(u=>u.id===a.userId), referrer=member?.referredByCode?cariPemilikReferral(member.referredByCode,member.id):null;
-    if(referrer && !a.referralFirstBonusPaid){
-      const alreadyFirst=db.apps.some(x=>x.id!==a.id && x.userId===member.id && x.status==='report_approved');
-      if(!alreadyFirst) catatSaldo(referrer,50,`${member.nama||member.profil?.nama||'Anggota'} menyelesaikan job pertama`, `ref-first-${member.id}`);
-      a.referralFirstBonusPaid=true;
-    }
-    if(referrer && !a.referralJobBonusPaid){catatSaldo(referrer,500,`${member.nama||member.profil?.nama||'Anggota'} menyelesaikan JOB`, `ref-job-${a.id}`);a.referralJobBonusPaid=true;}
-  }
-  if(x.status==='paid'){
-    const owner=db.users.find(u=>u.id===a.userId);
-    for(const t of owner?.wallet?.transaksi||[]) if(t.unik===`job-fee-${a.id}`) t.status='sudah dibayarkan';
-  }
-}
-
-/* ================= JOB BARU & PWA ================= */
-const authApi = async (path, body) => { try { const r = await fetch(apiBase() + path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}); return {status:r.status, ...await r.json()}; } catch { return {status:0}; } };
-async function syncAuth(u){
-  const {mSync, aSync, passHash, ...user} = u, snap = JSON.stringify(user) + passHash;
-  if (!passHash || aSync === snap) return 200;
-  const r = await authApi('/auth/save', {email:u.email, passHash, user});
-  if (r.status === 200){ u.aSync = snap; save(); }
-  return r.status;
-}
-async function syncMember(){
-  const u = me(); if (!u || Source.isDemo()) return;
-  await syncAuth(u);
-  const payload = JSON.stringify({id:u.id, tipe:u.tipe, nama:u.nama, wa:u.wa, email:u.email, createdAt:parseInt(String(u.id).slice(0,-5), 36) || Date.now(), profil:u.profil || {}, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, wallet:u.wallet||{saldo:0,transaksi:[]}});
-  if (u.mSync === payload) return;
-  try {
-    const r = await fetch(apiBase() + '/members', {method:'POST', headers:{'Content-Type':'application/json'}, body:payload});
-    if (r.ok){ u.mSync = payload; save(); }
+    await ensure(env);
+    const bersih = str(msg, 300).replace(/[^\s@/]+@[^\s@/]+/g, '[email]').replace(/\d{8,}/g, '[angka]');
+    await env.DB.prepare('INSERT INTO errors (at,src,msg) VALUES (?,?,?)').bind(Date.now(), src, bersih).run();
+    await env.DB.prepare('DELETE FROM errors WHERE rowid NOT IN (SELECT rowid FROM errors ORDER BY rowid DESC LIMIT 200)').run();
   } catch {}
 }
-async function refreshJobs(){
-  try { jobs = await Source.listJobs(); } catch { if (!jobs.length){ renderAman(); if (!window._offWarn){ window._offWarn = 1; toast('Server belum bisa dihubungi. Coba lagi sebentar lagi.'); } return; } }
-  cekJobBaru(); renderAman();
-  if (!Source.isDemo()) for (const a of db.apps.filter(x => x.sync === 'pending')){ try { if (await Source.submit(a)) { a.sync = 'terkirim'; save(); } } catch {} }
-  syncMember();
-  if (!Source.isDemo() && me()){
-    try {
-      const r = await fetch(apiBase() + '/applications?userId=' + encodeURIComponent(sid));
-      if (r.ok){
-        let ch = false;
-        for (const x of await r.json()){
-          let a = db.apps.find(v => v.id === x.id);
-          /* lamaran ada di server tapi belum ada di perangkat ini */
-          if (!a && x.snap){ a = {id:x.id, userId:sid, jobId:x.jobId, status:x.status, at:x.at, sync:'terkirim', snap:x.snap, data:x.data || {}}; db.apps.push(a); ch = true; }
-          if (a && a.userId !== sid){ a.userId = sid; ch = true; }
-          if (a){ const before=JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited,fee:a.fee,wajibSs:a.wajibSs}); await syncExtendedApplication(x,a); if(before!==JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited,fee:a.fee,wajibSs:a.wajibSs})) ch=true; }
-        }
-        if (ch){ save(); renderAman(); }
-      }
-    } catch {}
+
+/* ---------- password & OTP ---------- */
+const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map(x => x.toString(16).padStart(2, '0')).join('');
+const findMember = (env, email) => env.DB.prepare('SELECT * FROM members WHERE lower(email)=? ORDER BY updated_at DESC LIMIT 1').bind(email).first();
+/* ganti password; akun yang belum ada di server dibuatkan dari data anggota */
+async function setPassword(env, email, passHash, u) {
+  const ph = await hmac(env.TOKEN_SECRET, 'pw:' + passHash);
+  const r = await env.DB.prepare('UPDATE logins SET pass_hash=? WHERE email=?').bind(ph, email).run();
+  if (!r.meta.changes) {
+    const user = { id: u.id, tipe: u.tipe, nama: u.nama, wa: u.wa, email, profil: parse(u.profil), notifs: [], wallet: { saldo: 0, transaksi: [] } };
+    await env.DB.prepare('INSERT INTO logins (email,user_id,pass_hash,data) VALUES (?,?,?,?)').bind(email, u.id, ph, JSON.stringify(user)).run();
   }
+  /* semua perangkat harus login ulang untuk membuka saldo */
+  await env.DB.prepare("UPDATE accounts SET key_hash='' WHERE user_id IN (SELECT user_id FROM logins WHERE email=?)").bind(email).run();
 }
-addEventListener('popstate', () => { portal = null; render(); });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (me()) render(); });
-addEventListener('storage', () => { db = store.get('plapi.db', db); sid = store.get('plapi.session', null); refreshJobs(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !Source.isDemo()) refreshJobs(); });
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (!Source.isDemo()) setInterval(() => { if (me()) refreshJobs(); }, CONFIG.pollMs);
-refreshJobs();
-</script>
-<script src="addon.js"></script>
-</body>
-</html>
+/* lamaran dengan email ini yang menempel di ID lama dipindah ke akun login. Yang fee-nya sudah masuk saldo tidak disentuh. */
+async function satukanLamaran(env, email) {
+  const login = await env.DB.prepare('SELECT user_id FROM logins WHERE email=?').bind(email).first();
+  if (!login) return;
+  const { results } = await env.DB.prepare('SELECT id,data FROM applications WHERE user_id<>?1 AND instr(lower(data), ?2)>0 AND id NOT IN (SELECT app_id FROM earnings)').bind(login.user_id, email).all();
+  for (const a of results) if (str(parse(a.data).email, 120).toLowerCase() === email)
+    await env.DB.prepare('UPDATE applications SET user_id=?, updated_at=? WHERE id=?').bind(login.user_id, Date.now(), a.id).run();
+}
+async function otp(req, env, path) {
+  const b = await req.json().catch(() => ({})), email = str(b.email, 120).toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return json({ error: 'Email tidak valid' }, 400);
+  const now = Date.now();
+  if (path === '/auth/forgot') {
+    if (!env.RESEND_API_KEY) return json({ error: 'RESEND_API_KEY belum diatur di Cloudflare' }, 500);
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+    /* jeda 60 detik, maksimal 5 kode per email per hari */
+    const r = await env.DB.prepare(`INSERT INTO otp_kode (email,hash,exp,tries,sent_at,day,n) VALUES (?1,?2,?3,0,?4,?5,1)
+      ON CONFLICT(email) DO UPDATE SET hash=?2, exp=?3, tries=0, sent_at=?4, n=CASE WHEN day=?5 THEN n+1 ELSE 1 END, day=?5
+      WHERE sent_at <= ?4 - 60000 AND (day<>?5 OR n<5)`)
+      .bind(email, await hmac(env.TOKEN_SECRET, 'otp:' + email + ':' + code), now + 600e3, now, new Date(now).toISOString().slice(0, 10)).run();
+    if (!r.meta.changes) return json({ error: 'Terlalu sering. Tunggu 1 menit (maksimal 5 kode per hari).' }, 429);
+    /* email tak terdaftar: jawaban sama, tapi tidak dikirimi apa pun */
+    if (!await env.DB.prepare('SELECT email FROM logins WHERE email=?').bind(email).first() && !await findMember(env, email)) return json({ ok: true });
+    const mail = await fetch('https://api.resend.com/emails', { method: 'POST',
+      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || 'PLAPI <no-reply@plapi.my.id>', to: [email], subject: 'Kode reset password PLAPI: ' + code,
+        text: 'Kode reset password PLAPI kamu: ' + code + '\n\nBerlaku 10 menit. Jangan berikan kode ini ke siapa pun.\nKalau kamu tidak meminta reset, abaikan email ini.' }) }).catch(() => null);
+    if (!mail?.ok) {
+      await logErr(env, 'server', 'Resend gagal ' + (mail?.status || 'jaringan') + ': ' + (await mail?.text() || ''));
+      await env.DB.prepare("UPDATE otp_kode SET sent_at=0, n=n-1, hash='' WHERE email=?").bind(email).run();
+      return json({ error: 'Email gagal dikirim. Coba lagi atau hubungi admin.' }, 502);
+    }
+    return json({ ok: true });
+  }
+  if (!/^[a-f0-9]{64}$/.test(b.passHash || '')) return json({ error: 'Data tidak lengkap' }, 400);
+  const salah = () => json({ error: 'Kode salah atau sudah kedaluwarsa' }, 400);
+  const t = await env.DB.prepare('UPDATE otp_kode SET tries=tries+1 WHERE email=? AND tries<5 AND exp>?').bind(email, now).run();
+  if (!t.meta.changes) return salah();
+  const row = await env.DB.prepare('SELECT hash FROM otp_kode WHERE email=?').bind(email).first();
+  if (!safeEq(row.hash, await hmac(env.TOKEN_SECRET, 'otp:' + email + ':' + str(b.otp, 6)))) return salah();
+  const u = await findMember(env, email);
+  if (!u && !await env.DB.prepare('SELECT email FROM logins WHERE email=?').bind(email).first()) return salah();
+  await env.DB.prepare("UPDATE otp_kode SET hash='', exp=0 WHERE email=?").bind(email).run();
+  await setPassword(env, email, b.passHash, u);
+  await satukanLamaran(env, email);
+  return json({ ok: true });
+}
+
+/* ---------- router ---------- */
+async function route(req, env, url, ctx) {
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const m = req.method;
+  if (path === '/') return json({ ok: true, app: 'plapi-worker' });
+  await ensure(env);
+
+  /* PUBLIK: laporan error dari aplikasi anggota, maksimal 20 per menit */
+  if (path === '/debug/log' && m === 'POST') {
+    const b = parse((await req.text()).slice(0, 1000));
+    const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM errors WHERE src='anggota' AND at>?").bind(Date.now() - 60000).first()).n;
+    if (b?.msg && n < 20) await logErr(env, 'anggota', b.msg);
+    return json({ ok: true });
+  }
+
+  /* PUBLIK: job aktif */
+  if (path === '/jobs' && m === 'GET') {
+    const { results } = await env.DB.prepare('SELECT * FROM jobs WHERE aktif=1 ORDER BY created_at DESC LIMIT 200').all();
+    return json(results.map(rowToJob).map(({ aktif, ...j }) => j));
+  }
+
+  /* PUBLIK: kirim lamaran (idempoten) */
+  if (path === '/applications' && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 20000) return json({ error: 'Data terlalu besar' }, 413);
+    let a; try { a = JSON.parse(raw); } catch { return json({ error: 'JSON tidak valid' }, 400); }
+    const id = str(a.id, 60), userId = str(a.userId, 60), jobId = str(a.jobId, 60);
+    if (!id || !userId || !jobId) return json({ error: 'Data tidak lengkap' }, 400);
+    const job = await env.DB.prepare('SELECT id,aktif FROM jobs WHERE id=?').bind(jobId).first();
+    if (!job || !job.aktif) return json({ error: 'Job tidak tersedia' }, 404);
+    const d = a.data || {}, s = a.snap || {};
+    const data = { nama: str(d.nama, 100), wa: str(d.wa, 20), email: str(d.email, 120), tipe: str(d.tipe, 10), platform: str(d.platform, 20),
+      link: str(d.link, 300), followers: clampInt(d.followers), gmv: d.gmv == null ? null : clampInt(d.gmv), cart: d.cart == null ? null : str(d.cart, 20) };
+    const snap = { judul: str(s.judul, 200), brand: str(s.brand, 100), fee: clampInt(s.fee), platform: str(s.platform, 20), untuk: str(s.untuk, 10) };
+    const key = v => String(v || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/(\?(?!id=).*|\/+)$/, '').replace(/\/+$/, '');
+    const { results: same } = await env.DB.prepare('SELECT id,data FROM applications WHERE job_id=?').bind(jobId).all();
+    if (data.link && same.some(x => x.id !== id && key(parse(x.data).link) === key(data.link))) return json({ error: 'Link akun sudah terdaftar di job ini' }, 409);
+    const now = Date.now();
+    await env.DB.prepare('INSERT OR IGNORE INTO applications (id,user_id,job_id,status,snap,data,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(id, userId, jobId, 'dikirim', JSON.stringify(snap), JSON.stringify(data), now, now).run();
+    if (!await env.DB.prepare('SELECT id FROM applications WHERE id=?').bind(id).first()) return json({ error: 'Lamaran tidak tersimpan' }, 409);
+    return json({ ok: true });
+  }
+
+  /* PUBLIK: status lamaran milik satu user */
+  if (path === '/applications' && m === 'GET') {
+    const userId = str(url.searchParams.get('userId'), 60);
+    if (!userId) return json([]);
+    const { results } = await env.DB.prepare('SELECT id, job_id, status, snap, data, created_at FROM applications WHERE user_id=? LIMIT 200').bind(userId).all();
+    /* snap + data (tanpa WA/email) supaya lamaran dari perangkat lain ikut tampil */
+    return json(results.map(r => { const { tipe, platform, link, followers, gmv, cart } = parse(r.data);
+      return { id: r.id, jobId: r.job_id, status: r.status, at: r.created_at, snap: parse(r.snap), data: { tipe, platform, link, followers, gmv, cart } }; }));
+  }
+
+  /* PUBLIK: cek kode referral. Kode = huruf nama (12) + 4 angka akhir WA, sama seperti di aplikasi */
+  if (path === '/referral' && m === 'GET') {
+    const kode = str(url.searchParams.get('kode'), 30).toUpperCase();
+    const { results } = await env.DB.prepare('SELECT nama,wa,profil FROM members LIMIT 5000').all();
+    const ada = results.some(u => {
+      const p = parse(u.profil);
+      const nama = String(p.nama || u.nama || 'ANGGOTA').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 12) || 'ANGGOTA';
+      const base = (nama + String(p.wa || u.wa || '').replace(/\D/g, '').slice(-4)).slice(0, 20);
+      return kode === base || (kode.startsWith(base) && /^[2-9]$/.test(kode.slice(base.length)));
+    });
+    return json({ ada });
+  }
+
+  /* PUBLIK: simpan / perbarui data anggota (tanpa password) */
+  if (path === '/members' && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 20000) return json({ error: 'Data terlalu besar' }, 413);
+    let b; try { b = JSON.parse(raw); } catch { return json({ error: 'JSON tidak valid' }, 400); }
+    const id = str(b.id, 60);
+    if (!id) return json({ error: 'Data tidak lengkap' }, 400);
+    const now = Date.now(), created = (+b.createdAt > 0 && +b.createdAt <= now) ? Math.floor(+b.createdAt) : now;
+    const tipe = ['creator', 'buzzer', 'both'].includes(b.tipe) ? b.tipe : 'creator';
+    await env.DB.prepare(`INSERT INTO members (id,tipe,nama,wa,email,profil,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET tipe=excluded.tipe, nama=excluded.nama, wa=excluded.wa, email=excluded.email, profil=excluded.profil, updated_at=excluded.updated_at`)
+      .bind(id, tipe, str(b.nama, 100), str(b.wa, 20), str(b.email, 120), JSON.stringify(cleanProfil(b.profil)), created, now).run();
+    /* catat siapa memakai kode siapa */
+    const ref = str(b.referredByCode, 30).toUpperCase();
+    if (ref) await env.DB.prepare('INSERT OR IGNORE INTO referrals (user_id,code,at) VALUES (?,?,?)').bind(id, ref, now).run();
+    const profil = cleanProfil(b.profil || {});
+    if (profileComplete(profil)) await addBonus(env, 'profile-' + id, id, 10, 'Bonus melengkapi profil PLAPI', 'profile-complete');
+    return json({ ok: true });
+  }
+
+  if (path === '/push/key' && m === 'GET') return json({ key: (await vapid(env)).pub });
+  if (path === '/push/latest' && m === 'GET') {
+    const r = await env.DB.prepare('SELECT id,judul,fee FROM jobs WHERE id=?').bind((await getCfg(env, 'last_job')) || '').first();
+    return json(r || {});
+  }
+  if (path === '/push/subscribe' && m === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const e = validEndpoint(b.endpoint);
+    if (!e) return json({ error: 'Endpoint tidak valid' }, 400);
+    await env.DB.prepare('INSERT OR REPLACE INTO push_subs (endpoint,tipe,at) VALUES (?,?,?)').bind(e, ['buzzer', 'both'].includes(b.tipe) ? b.tipe : 'creator', Date.now()).run();
+    if (b.userId) await env.DB.prepare('INSERT OR REPLACE INTO push_users (endpoint,user_id) VALUES (?,?)').bind(e, str(b.userId, 60)).run();
+    return json({ ok: true });
+  }
+  if (path === '/push/msg' && m === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    return json((await env.DB.prepare('SELECT title,body,tag,url FROM push_msg WHERE endpoint=?').bind(str(b.endpoint, 1000)).first()) || {});
+  }
+  if (path.startsWith('/wallet') && m === 'POST') return wallet(req, env, path, ctx);
+  if (path === '/proofs' && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 500000) return json({ error: 'Gambar terlalu besar' }, 413);
+    let b; try { b = JSON.parse(raw); } catch { return json({ error: 'JSON tidak valid' }, 400); }
+    const appId = str(b.appId, 60), link = str(b.link, 300), note = str(b.note, 500);
+    const image = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(b.image || '') ? b.image : '';
+    if (!link && !image) return json({ error: 'Isi link atau screenshot' }, 400);
+    const own = await env.DB.prepare('SELECT id FROM applications WHERE id=? AND user_id=?').bind(appId, str(b.userId, 60)).first();
+    if (!own) return json({ error: 'Tugas belum terkirim ke server' }, 404);
+    await env.DB.prepare('INSERT OR REPLACE INTO proofs (app_id,link,note,image,at) VALUES (?,?,?,?,?)').bind(appId, link, note, image, Date.now()).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/reports' && m === 'POST') {
+    const b = await req.json().catch(() => ({})), r = b.report || {}, id = str(b.applicationId, 60);
+    if (!await env.DB.prepare('SELECT id FROM applications WHERE id=? AND user_id=?').bind(id, str(b.userId, 60)).first()) return json({ error: 'Tugas tidak ditemukan' }, 404);
+    const proof = /^data:image\//.test(r.proof || '') && r.proof.length < 1800000 ? r.proof : '';
+    const idx = clampInt(b.idx, 4);
+    const prev = await env.DB.prepare('SELECT data FROM reports WHERE app_id=? AND idx=?').bind(id, idx).first();
+    const old = prev ? parse(prev.data) : null;
+    if (old && old.status === 'setuju') return json({ error: 'Report sudah disetujui' }, 409);
+    const history = old ? [...(old.history || []), { postLink: old.postLink, note: old.note, at: old.at }].slice(-10) : [];
+    await env.DB.prepare('INSERT OR REPLACE INTO reports (app_id,idx,data) VALUES (?,?,?)').bind(id, idx, JSON.stringify({ username: str(r.username, 100), postLink: str(r.postLink, 600), proof, at: Date.now(), status: 'menunggu', history })).run();
+    ctx.waitUntil(notifyAdmin(env, { title: 'Report masuk', body: str(r.username, 100), tag: 'report-' + id }));
+    return json({ ok: true });
+  }
+
+  if ((path === '/auth/forgot' || path === '/auth/reset') && m === 'POST') return otp(req, env, path);
+
+  if ((path === '/auth/save' || path === '/auth/login') && m === 'POST') {
+    const raw = await req.text();
+    if (raw.length > 200000) return json({ error: 'Data terlalu besar' }, 413);
+    const b = parse(raw), email = str(b.email, 120).toLowerCase();
+    if (!email || !/^[a-f0-9]{64}$/.test(b.passHash || '')) return json({ error: 'Data tidak lengkap' }, 400);
+    const ph = await hmac(env.TOKEN_SECRET, 'pw:' + b.passHash);
+    const row = await env.DB.prepare('SELECT * FROM logins WHERE email=?').bind(email).first();
+    if (path === '/auth/save') {
+      const uid = str(b.user?.id, 60);
+      if (!uid) return json({ error: 'Data tidak lengkap' }, 400);
+      if (row && (row.user_id !== uid || !safeEq(row.pass_hash, ph))) return json({ error: 'Email sudah terdaftar' }, 409);
+      if (!row) {
+        const { results } = await env.DB.prepare('SELECT id FROM members WHERE lower(email)=?').bind(email).all();
+        if (results.length && !results.some(x => x.id === uid)) return json({ error: 'Email sudah terdaftar' }, 409);
+      }
+      await env.DB.prepare('INSERT OR REPLACE INTO logins (email,user_id,pass_hash,data) VALUES (?,?,?,?)').bind(email, uid, ph, JSON.stringify(b.user)).run();
+      return json({ ok: true });
+    }
+    if (!row) return json({ error: 'Belum terdaftar' }, 404);
+    if (!safeEq(row.pass_hash, ph)) { await sleep(700); return json({ error: 'Password salah' }, 401); }
+    const key = str(b.key, 100);
+    /* kunci saldo: simpan 5 perangkat terakhir, supaya perangkat lama tidak ditolak */
+    if (key.length >= 20) await env.DB.prepare("UPDATE accounts SET key_hash=substr(CASE WHEN key_hash='' THEN ?1 ELSE ?1||','||key_hash END,1,219) WHERE user_id=?2").bind(await hmac(env.TOKEN_SECRET, key), row.user_id).run();
+    const { results } = await env.DB.prepare('SELECT * FROM applications WHERE user_id=? LIMIT 200').bind(row.user_id).all();
+    return json({ user: { ...parse(row.data), passHash: b.passHash }, apps: results.map(r => ({ id: r.id, userId: r.user_id, jobId: r.job_id, status: r.status, at: r.created_at, sync: 'terkirim', snap: parse(r.snap), data: parse(r.data) })) });
+  }
+
+  /* ADMIN: login */
+  if (path === '/admin/login' && m === 'POST') {
+    if (!env.ADMIN_USER || !env.ADMIN_PASS || !env.TOKEN_SECRET) return json({ error: 'Secret belum diatur di Cloudflare' }, 500);
+    let b = {}; try { b = await req.json(); } catch {}
+    const ok = safeEq(str(b.username, 100), env.ADMIN_USER) & safeEq(String(b.password ?? '').slice(0, 200), env.ADMIN_PASS);
+    if (!ok) { await sleep(700); return json({ error: 'Username atau password salah' }, 401); }
+    return json({ token: await makeToken(env) });
+  }
+
+  if (path.startsWith('/admin/')) {
+    if (!(await isAdmin(req, env))) return json({ error: 'Tidak diizinkan' }, 401);
+
+    if (path === '/admin/debug' && m === 'GET') return json((await env.DB.prepare('SELECT at,src,msg FROM errors ORDER BY rowid DESC LIMIT 100').all()).results);
+    if (path === '/admin/debug' && m === 'DELETE') { await env.DB.prepare('DELETE FROM errors').run(); return json({ ok: true }); }
+
+    if (path === '/admin/jobs' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 300').all();
+      return json(results.map(rowToJob));
+    }
+    if (path === '/admin/jobs' && m === 'POST') {
+      const j = cleanJob(await req.json().catch(() => ({})));
+      if (!j.judul || !j.brand) return json({ error: 'Judul dan brand wajib diisi' }, 400);
+      const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      await env.DB.prepare('INSERT INTO jobs (id,judul,brand,untuk,platform,kategori,fee,kuota,min_followers,barter,deadline,deskripsi,ketentuan,aktif,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .bind(id, j.judul, j.brand, j.untuk, j.platform, j.kategori, j.fee, j.kuota, j.min_followers, j.barter, j.deadline, j.deskripsi, j.ketentuan, j.aktif, Date.now()).run();
+      if (j.aktif) ctx.waitUntil(notifyJob(env, id, j.untuk));
+      return json({ ok: true, id });
+    }
+    let mm = path.match(/^\/admin\/jobs\/([\w-]+)$/);
+    if (mm && m === 'PUT') {
+      const j = cleanJob(await req.json().catch(() => ({})));
+      if (!j.judul || !j.brand) return json({ error: 'Judul dan brand wajib diisi' }, 400);
+      const before = await env.DB.prepare('SELECT aktif FROM jobs WHERE id=?').bind(mm[1]).first();
+      await env.DB.prepare('UPDATE jobs SET judul=?,brand=?,untuk=?,platform=?,kategori=?,fee=?,kuota=?,min_followers=?,barter=?,deadline=?,deskripsi=?,ketentuan=?,aktif=? WHERE id=?')
+        .bind(j.judul, j.brand, j.untuk, j.platform, j.kategori, j.fee, j.kuota, j.min_followers, j.barter, j.deadline, j.deskripsi, j.ketentuan, j.aktif, mm[1]).run();
+      if (j.aktif && before && !before.aktif) ctx.waitUntil(notifyJob(env, mm[1], j.untuk));
+      return json({ ok: true });
+    }
+    if (mm && m === 'DELETE') { await env.DB.prepare('DELETE FROM jobs WHERE id=?').bind(mm[1]).run(); return json({ ok: true }); }
+
+    if (path === '/admin/applications' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM applications ORDER BY created_at DESC LIMIT 1000').all();
+      /* tandai lamaran yang tidak menempel ke akun login anggota (materinya tidak akan terlihat) */
+      const akun = new Map((await env.DB.prepare('SELECT email,user_id FROM logins').all()).results.map(x => [x.email, x.user_id]));
+      return json(results.map(r => { const data = parse(r.data), uid = akun.get(str(data.email, 120).toLowerCase());
+        return { id: r.id, userId: r.user_id, jobId: r.job_id, status: r.status, at: r.created_at, snap: parse(r.snap), data, akunLain: !!uid && uid !== r.user_id }; }));
+    }
+    mm = path.match(/^\/admin\/applications\/([\w-]+)$/);
+    if (mm && m === 'PUT') {
+      const b = await req.json().catch(() => ({}));
+      if (!['dikirim', 'diterima', 'ditolak'].includes(b.status)) return json({ error: 'Status tidak valid' }, 400);
+      await env.DB.prepare('UPDATE applications SET status=?, updated_at=? WHERE id=?').bind(b.status, Date.now(), mm[1]).run();
+      return json({ ok: true });
+    }
+
+    mm = path.match(/^\/admin\/applications\/([\w-]+)\/pindah$/);
+    if (mm && m === 'POST') {
+      const a = await env.DB.prepare('SELECT data FROM applications WHERE id=?').bind(mm[1]).first();
+      const login = a && await env.DB.prepare('SELECT user_id FROM logins WHERE email=?').bind(str(parse(a.data).email, 120).toLowerCase()).first();
+      if (!login) return json({ error: 'Akun dengan email ini tidak ditemukan' }, 404);
+      if (await env.DB.prepare('SELECT app_id FROM earnings WHERE app_id=?').bind(mm[1]).first()) return json({ error: 'Fee sudah masuk saldo akun lama, tidak bisa dipindah' }, 409);
+      await env.DB.prepare('UPDATE applications SET user_id=?, updated_at=? WHERE id=?').bind(login.user_id, Date.now(), mm[1]).run();
+      return json({ ok: true });
+    }
+
+    if (path === '/admin/proofs' && m === 'GET') {
+      const { results } = await env.DB.prepare("SELECT app_id AS appId, link, note, at, image<>'' AS hasImage FROM proofs ORDER BY at DESC LIMIT 1000").all();
+      return json(results);
+    }
+    mm = path.match(/^\/admin\/proofs\/([\w-]+)$/);
+    if (mm && m === 'GET') return json((await env.DB.prepare('SELECT image FROM proofs WHERE app_id=?').bind(mm[1]).first()) || {});
+
+    if (path === '/admin/push/subscribe' && m === 'POST') {
+      const e = validEndpoint((await req.json().catch(() => ({}))).endpoint);
+      if (!e) return json({ error: 'Endpoint tidak valid' }, 400);
+      await env.DB.prepare('INSERT OR REPLACE INTO push_admin (endpoint,at) VALUES (?,?)').bind(e, Date.now()).run();
+      return json({ ok: true });
+    }
+    if (path === '/admin/review' && m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const id = str(b.appId, 60), idx = clampInt(b.idx, 4), note = str(b.note, 500);
+      if (!['setuju', 'revisi'].includes(b.status)) return json({ error: 'Status tidak valid' }, 400);
+      if (b.status === 'revisi' && !note) return json({ error: 'Isi keterangan revisi' }, 400);
+      const row = await env.DB.prepare('SELECT data FROM reports WHERE app_id=? AND idx=?').bind(id, idx).first();
+      const a = await env.DB.prepare('SELECT user_id,job_id FROM applications WHERE id=?').bind(id).first();
+      if (!row || !a) return json({ error: 'Report tidak ditemukan' }, 404);
+      const d = parse(row.data);
+      if (d.status === 'setuju') return json({ ok: true });
+      await env.DB.prepare('UPDATE reports SET data=? WHERE app_id=? AND idx=?').bind(JSON.stringify({ ...d, status: b.status, note: b.status === 'revisi' ? note : '', reviewedAt: Date.now() }), id, idx).run();
+      ctx.waitUntil(notifyUser(env, a.user_id, b.status === 'revisi' ? { title: 'Revisi Materi ' + (idx + 1), body: note, tag: 'rev-' + id } : { title: 'Materi ' + (idx + 1) + ' disetujui', body: 'Cek di Job Saya', tag: 'ok-' + id }));
+      /* semua materi disetujui -> fee masuk saldo, sekali saja */
+      const mr = await env.DB.prepare('SELECT data FROM materials WHERE app_id=?').bind(id).first();
+      const total = mr ? (JSON.parse(mr.data).length || 0) : 0;
+      const { results } = await env.DB.prepare('SELECT idx,data FROM reports WHERE app_id=?').bind(id).all();
+      let done = total > 0 && results.filter(x => x.idx < total && parse(x.data).status === 'setuju').length === total;
+      if (done) {
+        const job = await env.DB.prepare('SELECT judul,fee FROM jobs WHERE id=?').bind(a.job_id).first();
+        if (job && job.fee > 0) {
+          const r = await env.DB.prepare('INSERT OR IGNORE INTO earnings (app_id,user_id,amount,judul,at) VALUES (?,?,?,?,?)').bind(id, a.user_id, job.fee, job.judul, Date.now()).run();
+          if (r.meta.changes) {
+             const appData = parse((await env.DB.prepare('SELECT data FROM applications WHERE id=?').bind(id).first())?.data);
+             await creditReferralJob(env, a.user_id, id, appData.nama);
+             ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+           }
+        } else done = false;
+      }
+      return json({ ok: true, done });
+    }
+    if (path === '/admin/earnings' && m === 'GET') return json((await env.DB.prepare('SELECT app_id AS appId FROM earnings').all()).results);
+    if (path === '/admin/earnings' && m === 'POST') {
+      const id = str((await req.json().catch(() => ({}))).appId, 60);
+      const a = await env.DB.prepare('SELECT user_id,job_id,snap FROM applications WHERE id=?').bind(id).first();
+      if (!a) return json({ error: 'Lamaran tidak ditemukan' }, 404);
+      const job = await env.DB.prepare('SELECT judul,fee FROM jobs WHERE id=?').bind(a.job_id).first();
+      if (!job || !(job.fee > 0)) return json({ error: 'Job sudah dihapus atau fee kosong' }, 400);
+      const r = await env.DB.prepare('INSERT OR IGNORE INTO earnings (app_id,user_id,amount,judul,at) VALUES (?,?,?,?,?)').bind(id, a.user_id, job.fee, job.judul, Date.now()).run();
+      await env.DB.prepare("UPDATE applications SET status='diterima', updated_at=? WHERE id=?").bind(Date.now(), id).run();
+      if (r.meta.changes) {
+        const appData = parse((await env.DB.prepare('SELECT data FROM applications WHERE id=?').bind(id).first())?.data);
+        await creditReferralJob(env, a.user_id, id, appData.nama);
+        ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+      }
+      return json({ ok: true });
+    }
+    mm = path.match(/^\/admin\/fee\/([\w-]+)$/);
+    if (mm && (m === 'GET' || m === 'POST')) {
+      const id = mm[1];
+      const e = await env.DB.prepare('SELECT user_id, amount, judul FROM earnings WHERE app_id=?').bind(id).first();
+      if (!e) return json({ error: 'Fee belum masuk saldo' }, 404);
+      const acc = await env.DB.prepare('SELECT data FROM accounts WHERE user_id=?').bind(e.user_id).first();
+      const data = parse(acc?.data);
+      const rekening = [data.dana && { ...data.dana, bank: 'DANA' }, ...(data.banks || [])].filter(r => r && r.nomor && r.nama && r.bank);
+      const paid = !!(await feeUser(env, e.user_id)).get(id)?.paidAt;
+      const saldo = (await env.DB.prepare(`SELECT ${SALDO} AS s`).bind(e.user_id).first()).s;
+      if (m === 'GET') return json({ amount: e.amount, judul: e.judul, rekening, paid, saldo });
+      const b = await req.json().catch(() => ({}));
+      const r = rekening[clampInt(b.rekening, 5)];
+      if (paid) return json({ error: 'Fee ini sudah dibayar' }, 409);
+      if (!r) return json({ error: 'Anggota belum mengisi rekening' }, 400);
+      /* id unik per tugas + cek saldo dalam satu query: tidak bisa dibayar dua kali */
+      const now = Date.now();
+      const res = await env.DB.prepare(`INSERT OR IGNORE INTO payouts (id,user_id,amount,method,account,holder,status,at,paid_at) SELECT ?2,?1,?3,?4,?5,?6,'dibayar',?7,?7 WHERE ${SALDO} >= ?3`)
+        .bind(e.user_id, 'fee-' + id, e.amount, r.bank, r.nomor, r.nama, now).run();
+      if (!res.meta.changes) return json({ error: 'Saldo tidak cukup: cek permintaan pencairan di Saldo & Pembayaran' }, 409);
+      ctx.waitUntil(notifyUser(env, e.user_id, { title: 'Fee sudah ditransfer ✅', body: '+' + rupiah(e.amount) + ' ' + e.judul, tag: 'fee-' + id }));
+      return json({ ok: true });
+    }
+
+    if (path === '/admin/payouts' && m === 'GET') {
+      const { results } = await env.DB.prepare("SELECT p.id,p.amount,p.method,p.account,p.holder,p.status,p.at,p.paid_at,m.nama,m.wa,e.judul FROM payouts p LEFT JOIN members m ON m.id=p.user_id LEFT JOIN earnings e ON p.id='fee-'||e.app_id ORDER BY p.status='dibayar', p.at DESC LIMIT 500").all();
+      return json(results);
+    }
+    mm = path.match(/^\/admin\/payouts\/([\w-]+)$/);
+    if (mm && m === 'PUT') {
+      const p = await env.DB.prepare('SELECT user_id,amount FROM payouts WHERE id=?').bind(mm[1]).first();
+      const r = await env.DB.prepare("UPDATE payouts SET status='dibayar', paid_at=? WHERE id=? AND status='diminta'").bind(Date.now(), mm[1]).run();
+      if (r.meta.changes) ctx.waitUntil(notifyUser(env, p.user_id, { title: 'Sudah dibayar ✅', body: 'Pencairan ' + rupiah(p.amount) + ' sudah dikirim admin', tag: mm[1] }));
+      return json({ ok: true });
+    }
+
+    if (path === '/admin/members' && m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY created_at DESC LIMIT 2000').all();
+      const { results: refs } = await env.DB.prepare('SELECT user_id,code FROM referrals').all();
+      const referredBy = new Map(refs.map(x => [x.user_id, x.code]));
+      const counts = new Map();
+      for (const x of refs) counts.set(String(x.code || '').toUpperCase(), (counts.get(String(x.code || '').toUpperCase()) || 0) + 1);
+      return json(results.map(r => {
+        const profil = parse(r.profil), referralCode = referralCodeFor(r);
+        return { id: r.id, tipe: r.tipe, nama: r.nama, wa: r.wa, email: r.email, profil, referralCode,
+          referralCount: [...counts.entries()].reduce((n,[code,total]) => n + (code === referralCode.toUpperCase() || (code.startsWith(referralCode.toUpperCase()) && /^[2-9]$/.test(code.slice(referralCode.length))) ? total : 0), 0), referredByCode: referredBy.get(r.id) || '', createdAt: r.created_at, updatedAt: r.updated_at };
+      }));
+    }
+    /* reset password anggota; akun yang belum ada di server dibuatkan dari data anggota */
+    mm = path.match(/^\/admin\/members\/([\w-]+)\/password$/);
+    if (mm && m === 'POST') {
+      const password = String((await req.json().catch(() => ({}))).password ?? '');
+      if (password.length < 8) return json({ error: 'Password minimal 8 karakter' }, 400);
+      const u = await env.DB.prepare('SELECT * FROM members WHERE id=?').bind(mm[1]).first();
+      const email = str(u?.email, 120).toLowerCase();
+      if (!email) return json({ error: 'Anggota atau email tidak ditemukan' }, 404);
+      await setPassword(env, email, await sha256(password), u);
+      return json({ ok: true });
+    }
+    mm = path.match(/^\/admin\/members\/([\w-]+)$/);
+    if (mm && m === 'DELETE') { await env.DB.prepare('DELETE FROM members WHERE id=?').bind(mm[1]).run(); return json({ ok: true }); }
+  }
+  return json({ error: 'Tidak ditemukan' }, 404);
+}
+
+/* ---------- tambahan: materi, minimal GMV, platform ---------- */
+async function extra(req, env, url, ctx) {
+  const path = url.pathname.replace(/\/+$/, '') || '/', m = req.method;
+  const copy = (m === 'PUT' || m === 'POST') && path.startsWith('/admin/') && path !== '/admin/login' ? req.clone() : null;
+  const res = await route(req, env, url, ctx);
+  if (!res.ok) return res;
+  const isJobs = path === '/jobs' || path === '/admin/jobs';
+  const isApps = path === '/applications' || path === '/admin/applications';
+  let mm;
+
+  if (m === 'GET' && (isJobs || isApps)) {
+    await ensure(env);
+    const list = await res.json();
+    const { results } = await env.DB.prepare(isJobs ? 'SELECT * FROM job_extra' : 'SELECT * FROM materials').all();
+    const map = new Map(results.map(r => [isJobs ? r.job_id : r.app_id, r]));
+    const reps = isApps ? (await env.DB.prepare(path === '/applications' ? "SELECT app_id, idx, data FROM reports WHERE app_id IN (SELECT id FROM applications WHERE user_id=?)" : 'SELECT * FROM reports').bind(...(path === '/applications' ? [str(url.searchParams.get('userId'), 60)] : [])).all()).results : [];
+    const flags = new Map((await env.DB.prepare('SELECT * FROM job_flags').all()).results.map(r => [r.job_id, !!r.wajib_ss]));
+    let fees = new Map();
+    if (path === '/applications') fees = await feeUser(env, str(url.searchParams.get('userId'), 60));
+    return json(list.map(x => {
+      if (path === '/applications') x = { ...x, wajibSs: flags.get(x.jobId) || false, fee: fees.get(x.id) || null };
+      const rs = reps.filter(q => q.app_id === x.id);
+      if (rs.length) x = { ...x, reports: Object.fromEntries(rs.map(q => { const d = parse(q.data); return [q.idx, path === '/applications' ? { at: d.at, status: d.status, note: d.note } : d]; })) };
+      const r = map.get(x.id);
+      if (isJobs) return { ...x, minGmv: r?.min_gmv || 0, platform: r?.platform || x.platform, wajibSs: flags.get(x.id) || false };
+      return r ? { ...x, materials: parse(r.data) } : x;
+    }));
+  }
+
+  if (!copy) return res;
+  const b = await copy.json().catch(() => ({}));
+
+  if (m === 'PUT' && (mm = path.match(/^\/admin\/applications\/([\w-]+)$/)) && Array.isArray(b.materials)) {
+    await ensure(env);
+    const mats = b.materials.slice(0, 5).map(x => ({ link: str(x?.link, 1000), teks: str(x?.teks, 3000), produk: str(x?.produk, 1000), keterangan: str(x?.keterangan, 1000) }));
+    await env.DB.prepare('INSERT OR REPLACE INTO materials (app_id,data) VALUES (?,?)').bind(mm[1], JSON.stringify(mats)).run();
+    const a = await env.DB.prepare('SELECT user_id FROM applications WHERE id=?').bind(mm[1]).first();
+    if (a) ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Materi sudah tersedia', body: 'Buka Job Saya untuk lihat materi', tag: 'materi-' + mm[1] }));
+  }
+
+  mm = path.match(/^\/admin\/jobs\/([\w-]+)$/);
+  if ((m === 'POST' && path === '/admin/jobs') || (m === 'PUT' && mm)) {
+    await ensure(env);
+    const id = mm ? mm[1] : (await res.clone().json()).id;
+    const platform = ['TikTok', 'Instagram', 'Shopee', 'Facebook', 'YouTube', 'Threads'].includes(b.platform) ? b.platform : 'TikTok';
+    await env.DB.batch([
+      env.DB.prepare('INSERT OR REPLACE INTO job_extra (job_id,min_gmv,platform) VALUES (?,?,?)').bind(id, clampInt(b.minGmv), platform),
+      env.DB.prepare('UPDATE jobs SET platform=? WHERE id=?').bind(platform, id),
+      env.DB.prepare('INSERT OR REPLACE INTO job_flags (job_id,wajib_ss) VALUES (?,?)').bind(id, b.wajibSs ? 1 : 0)
+    ]);
+  }
+  return res;
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const cors = corsHeaders(env, req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    let res;
+    try { res = await extra(req, env, new URL(req.url), ctx); } catch (e) {
+      await logErr(env, 'server', req.method + ' ' + new URL(req.url).pathname + ': ' + e?.message);
+      res = json({ error: 'Kesalahan server' }, 500);
+    }
+    Object.entries(cors).forEach(([k, v]) => res.headers.set(k, v));
+    return res;
+  }
+};
