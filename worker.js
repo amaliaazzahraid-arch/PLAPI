@@ -80,6 +80,7 @@ const ensure = env => ready ||= env.DB.batch([
   'CREATE TABLE IF NOT EXISTS push_users (endpoint TEXT PRIMARY KEY, user_id TEXT)',
   'CREATE TABLE IF NOT EXISTS accounts (user_id TEXT PRIMARY KEY, key_hash TEXT, data TEXT)',
   'CREATE TABLE IF NOT EXISTS earnings (app_id TEXT PRIMARY KEY, user_id TEXT, amount INTEGER, judul TEXT, at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS wallet_bonus (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount INTEGER NOT NULL, judul TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS payouts (id TEXT PRIMARY KEY, user_id TEXT, amount INTEGER, method TEXT, account TEXT, holder TEXT, status TEXT, at INTEGER, paid_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS reports (app_id TEXT, idx INTEGER, data TEXT, PRIMARY KEY (app_id, idx))',
   'CREATE TABLE IF NOT EXISTS logins (email TEXT PRIMARY KEY, user_id TEXT, pass_hash TEXT, data TEXT)',
@@ -127,8 +128,37 @@ async function notifyJob(env, id, untuk) {
 const notifyUser = async (env, userId, msg) => sendPush(env, (await env.DB.prepare('SELECT endpoint FROM push_users WHERE user_id=? LIMIT 5').bind(userId).all()).results, msg);
 const notifyAdmin = async (env, msg) => sendPush(env, (await env.DB.prepare('SELECT endpoint FROM push_admin ORDER BY at DESC LIMIT 5').all()).results, { ...msg, url: 'admin.html' });
 
+/* ---------- bonus anggota & referral ---------- */
+function referralCodeFor(u) {
+  const p = parse(u.profil);
+  const nama = String(p.nama || u.nama || 'ANGGOTA').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 12) || 'ANGGOTA';
+  return (nama + String(p.wa || u.wa || '').replace(/\D/g, '').slice(-4)).slice(0, 20);
+}
+function profileComplete(p = {}) {
+  const keys = ['nama','wa','tiktok','shopee','instagram','threads','tiktokCart','igCart'];
+  return keys.every(k => String(p[k] ?? '').trim());
+}
+async function referralOwner(env, code, exceptId) {
+  if (!code) return null;
+  const { results } = await env.DB.prepare('SELECT id,nama,wa,profil FROM members LIMIT 10000').all();
+  const target = String(code).trim().toUpperCase();
+  return results.find(u => { const base = referralCodeFor(u); return u.id !== exceptId && (target === base || (target.startsWith(base) && /^[2-9]$/.test(target.slice(base.length)))); }) || null;
+}
+async function addBonus(env, id, userId, amount, judul, kind) {
+  return env.DB.prepare('INSERT OR IGNORE INTO wallet_bonus (id,user_id,amount,judul,kind,at) VALUES (?,?,?,?,?,?)')
+    .bind(id, userId, amount, judul, kind, Date.now()).run();
+}
+async function creditReferralJob(env, completedUserId, appId, memberName) {
+  const ref = await env.DB.prepare('SELECT code FROM referrals WHERE user_id=?').bind(completedUserId).first();
+  if (!ref?.code) return;
+  const owner = await referralOwner(env, ref.code, completedUserId);
+  if (!owner) return;
+  await addBonus(env, 'ref-first-' + completedUserId, owner.id, 50, 'Bonus referral: anggota menyelesaikan job pertama', 'referral-first-job');
+  await addBonus(env, 'ref-job-' + appId, owner.id, 500, 'Bonus referral job: ' + str(memberName || 'anggota', 100), 'referral-job');
+}
+
 /* ---------- saldo ---------- */
-const SALDO = '(SELECT COALESCE(SUM(amount),0) FROM earnings WHERE user_id=?1) - (SELECT COALESCE(SUM(amount),0) FROM payouts WHERE user_id=?1)';
+const SALDO = '(SELECT COALESCE(SUM(amount),0) FROM earnings WHERE user_id=?1) + (SELECT COALESCE(SUM(amount),0) FROM wallet_bonus WHERE user_id=?1) - (SELECT COALESCE(SUM(amount),0) FROM payouts WHERE user_id=?1)';
 function validEndpoint(e) {
   try { const u = new URL(e); return u.protocol === 'https:' && PUSH_HOSTS.test(u.hostname) && u.href.length <= 1000 ? u.href : ''; } catch { return ''; }
 }
@@ -332,6 +362,8 @@ async function route(req, env, url, ctx) {
     /* catat siapa memakai kode siapa */
     const ref = str(b.referredByCode, 30).toUpperCase();
     if (ref) await env.DB.prepare('INSERT OR IGNORE INTO referrals (user_id,code,at) VALUES (?,?,?)').bind(id, ref, now).run();
+    const profil = cleanProfil(b.profil || {});
+    if (profileComplete(profil)) await addBonus(env, 'profile-' + id, id, 10, 'Bonus melengkapi profil PLAPI', 'profile-complete');
     return json({ ok: true });
   }
 
@@ -508,7 +540,11 @@ async function route(req, env, url, ctx) {
         const job = await env.DB.prepare('SELECT judul,fee FROM jobs WHERE id=?').bind(a.job_id).first();
         if (job && job.fee > 0) {
           const r = await env.DB.prepare('INSERT OR IGNORE INTO earnings (app_id,user_id,amount,judul,at) VALUES (?,?,?,?,?)').bind(id, a.user_id, job.fee, job.judul, Date.now()).run();
-          if (r.meta.changes) ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+          if (r.meta.changes) {
+             const appData = parse((await env.DB.prepare('SELECT data FROM applications WHERE id=?').bind(id).first())?.data);
+             await creditReferralJob(env, a.user_id, id, appData.nama);
+             ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+           }
         } else done = false;
       }
       return json({ ok: true, done });
@@ -522,7 +558,11 @@ async function route(req, env, url, ctx) {
       if (!job || !(job.fee > 0)) return json({ error: 'Job sudah dihapus atau fee kosong' }, 400);
       const r = await env.DB.prepare('INSERT OR IGNORE INTO earnings (app_id,user_id,amount,judul,at) VALUES (?,?,?,?,?)').bind(id, a.user_id, job.fee, job.judul, Date.now()).run();
       await env.DB.prepare("UPDATE applications SET status='diterima', updated_at=? WHERE id=?").bind(Date.now(), id).run();
-      if (r.meta.changes) ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+      if (r.meta.changes) {
+        const appData = parse((await env.DB.prepare('SELECT data FROM applications WHERE id=?').bind(id).first())?.data);
+        await creditReferralJob(env, a.user_id, id, appData.nama);
+        ctx.waitUntil(notifyUser(env, a.user_id, { title: 'Saldo bertambah ' + rupiah(job.fee), body: job.judul, tag: 'saldo-' + id }));
+      }
       return json({ ok: true });
     }
     mm = path.match(/^\/admin\/fee\/([\w-]+)$/);
@@ -563,7 +603,15 @@ async function route(req, env, url, ctx) {
 
     if (path === '/admin/members' && m === 'GET') {
       const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY created_at DESC LIMIT 2000').all();
-      return json(results.map(r => ({ id: r.id, tipe: r.tipe, nama: r.nama, wa: r.wa, email: r.email, profil: parse(r.profil), createdAt: r.created_at, updatedAt: r.updated_at })));
+      const { results: refs } = await env.DB.prepare('SELECT user_id,code FROM referrals').all();
+      const referredBy = new Map(refs.map(x => [x.user_id, x.code]));
+      const counts = new Map();
+      for (const x of refs) counts.set(String(x.code || '').toUpperCase(), (counts.get(String(x.code || '').toUpperCase()) || 0) + 1);
+      return json(results.map(r => {
+        const profil = parse(r.profil), referralCode = referralCodeFor(r);
+        return { id: r.id, tipe: r.tipe, nama: r.nama, wa: r.wa, email: r.email, profil, referralCode,
+          referralCount: [...counts.entries()].reduce((n,[code,total]) => n + (code === referralCode.toUpperCase() || (code.startsWith(referralCode.toUpperCase()) && /^[2-9]$/.test(code.slice(referralCode.length))) ? total : 0), 0), referredByCode: referredBy.get(r.id) || '', createdAt: r.created_at, updatedAt: r.updated_at };
+      }));
     }
     /* reset password anggota; akun yang belum ada di server dibuatkan dari data anggota */
     mm = path.match(/^\/admin\/members\/([\w-]+)\/password$/);
