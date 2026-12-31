@@ -67,6 +67,37 @@ body,.topbar{background:#f3f4f8}.topbar{background:#fff}
 #stats .stat-card:hover,#stats .stat-card:focus-visible,#stats .stat-card:active{border-color:#8b5cf6;outline:0}
 .card,.panel{box-shadow:0 4px 18px #23274b0d;border-radius:4px;background:#fff}
 @media(max-width:760px){#stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}#stats .stat-card{min-height:104px}}
+
+.stage-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.stage-tab{padding:12px 10px;border:1px solid #eceef5;border-radius:12px;background:#fafbff;color:#687087;font-weight:800;font-size:12px;text-align:left}.stage-tab b{display:block;font-size:20px;color:var(--purple);margin-top:4px}.stage-tab.active{background:#f0edff;border-color:#cfc5ff;color:var(--purple)}
+.rate-line{display:flex;align-items:center;gap:8px;margin:12px 0;padding:10px 12px;background:#f8f7ff;border:1px solid #e8e2ff;border-radius:12px}.rate-line input{max-width:150px}.stage-note{font-size:11px;color:var(--muted);margin-top:6px}
+@media(max-width:760px){.stage-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.stage-tab{font-size:11px}}
+
+/* PLAPI mobile workflow polish */
+#tab-pelamar .card{border-radius:16px;padding:16px;margin-bottom:12px}
+#tab-pelamar .rate-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f8f7ff;border:1px solid #eeeaff;border-radius:12px;padding:10px;margin:12px 0}
+#tab-pelamar .rate-line input{width:112px;min-width:0}
+#tab-pelamar .kv{grid-template-columns:88px minmax(0,1fr);gap:8px 10px}
+#tab-pelamar .acts .btn{min-height:40px}
+@media(max-width:760px){
+ .content{padding:14px 10px 30px}
+ #tab-pelamar>.card{padding:12px;border-radius:15px}
+ .stage-tabs{display:flex;overflow-x:auto;gap:8px;padding:2px 1px 8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+ .stage-tab{flex:0 0 145px;min-width:145px;scroll-snap-align:start;padding:12px;border-radius:13px;min-height:76px}
+ .stage-tab b{font-size:18px}
+ #tab-pelamar .toolbar{display:grid;grid-template-columns:1fr;gap:8px}
+ #tab-pelamar .toolbar input,#tab-pelamar .toolbar select{width:100%;min-height:43px}
+ #tab-pelamar .rate-line{display:grid;grid-template-columns:auto 1fr;gap:8px}
+ #tab-pelamar .rate-line input{width:100%}
+ #tab-pelamar .rate-line button{grid-column:1/-1;width:100%}
+ #tab-pelamar .kv{grid-template-columns:1fr;gap:3px}
+ #tab-pelamar .kv b{margin-top:7px;font-size:10px;text-transform:uppercase;letter-spacing:.35px}
+ #tab-pelamar .kv span{font-size:13px;overflow-wrap:anywhere}
+ #tab-pelamar .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #tab-pelamar .acts .btn{width:100%;white-space:normal;line-height:1.25;padding:10px 8px}
+ #tab-pelamar .material-card,#tab-pelamar [data-matblock]{padding:11px;background:#fafaff;border:1px solid #eeebff;border-radius:12px;margin:10px 0}
+ #tab-pelamar textarea{min-height:72px}
+}
+@media(max-width:390px){#tab-pelamar .stage-tab{flex-basis:132px;min-width:132px}.content{padding-left:8px;padding-right:8px}}
 </style>
 <script src="config.js"></script>
 </head>
@@ -123,7 +154,7 @@ body,.topbar{background:#f3f4f8}.topbar{background:#fff}
           <div><label>Platform</label><select id="platform"><option>TikTok</option><option>Instagram</option><option>Shopee</option><option>Facebook</option><option>YouTube</option><option>Threads</option></select></div>
         </div>
         <div class="row">
-          <div><label>Kategori</label><input id="kategori" placeholder="Beauty, Food…"></div>
+          <div><label>Jenis Job</label><select id="kategori"><option value="LIKE">LIKE</option><option value="KOMEN">KOMEN</option><option value="SHARE">SHARE</option><option value="FOLLOW">FOLLOW</option><option value="VIDEO KERANJANG KUNING">VIDEO KERANJANG KUNING</option><option value="VIDEO">VIDEO</option></select></div>
           <div><label>Deadline</label><input id="deadline" type="date"></div>
         </div>
         <div class="row">
@@ -146,8 +177,15 @@ body,.topbar{background:#f3f4f8}.topbar{background:#fff}
       <div class="pager" id="jpager"></div>
     </div>
     <div id="tab-pelamar" hidden>
-      <div class="card"><label style="margin:0 0 4px">Filter status</label>
-        <select id="filter"><option value="">Semua</option><option value="dikirim">Menunggu review</option><option value="diterima">Diterima</option><option value="ditolak">Ditolak</option></select></div>
+      <div class="card">
+        <div class="stage-tabs" id="stageTabs">
+          <button class="stage-tab active" data-stage="dikirim">ACC Ikut Job <b id="n-dikirim">0</b></button>
+          <button class="stage-tab" data-stage="diterima">Kirim Materi <b id="n-diterima">0</b></button>
+          <button class="stage-tab" data-stage="report_submitted">ACC Report <b id="n-report_submitted">0</b></button>
+          <button class="stage-tab" data-stage="report_approved">ACC Payment <b id="n-report_approved">0</b></button>
+        </div>
+        <div class="toolbar" style="margin:14px 0 0"><input id="appSearch" type="search" placeholder="Cari nama anggota, job, atau brand..."><select id="filter"><option value="">Semua tahap</option><option value="dikirim">ACC Ikut Job</option><option value="diterima">Kirim Materi</option><option value="report_submitted">ACC Report</option><option value="report_approved">ACC Payment</option><option value="paid">Selesai</option><option value="ditolak">Ditolak</option></select></div>
+      </div>
       <div id="applist"></div>
     </div>
     <div id="tab-bayar" hidden><div id="paylist"></div></div>
@@ -241,7 +279,7 @@ async function loadAll(){
 const F = ['judul','brand','untuk','platform','kategori','deadline','fee','kuota','minf','mingmv','desk','ket'];
 function resetForm(){
   editing = null; F.forEach(k => $('#' + k).value = ''); $('#untuk').value = 'semua'; $('#platform').value = 'TikTok';
-  $('#barter').checked = false; $('#wajibss').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
+  $('#kategori').value = 'LIKE'; $('#barter').checked = false; $('#wajibss').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
 }
 $('#cancel').onclick = () => { resetForm(); goTab('job'); };
 const body = () => ({judul:$('#judul').value, brand:$('#brand').value, untuk:$('#untuk').value, platform:$('#platform').value, kategori:$('#kategori').value,
@@ -271,7 +309,7 @@ function renderJobs(){
   const pages = Math.max(1, Math.ceil(L.length / PER)); jpage = Math.min(jpage, pages);
   $('#jpager').innerHTML = pages > 1 ? `<button class="btn sm" data-page="${jpage - 1}" ${jpage === 1 ? 'disabled' : ''}>‹ Sebelumnya</button><span class="small muted">${jpage} / ${pages}</span><button class="btn sm" data-page="${jpage + 1}" ${jpage === pages ? 'disabled' : ''}>Berikutnya ›</button>` : '';
   $('#joblist').innerHTML = L.length ? L.slice((jpage - 1) * PER, jpage * PER).map(j => `<div class="card">
-    <span class="chip ${j.aktif ? 'ok' : 'bad'}">${j.aktif ? 'Aktif' : 'Nonaktif'}</span><span class="chip">${esc(j.untuk)}</span><span class="chip">${esc(j.platform)}</span>
+    <span class="chip ${j.aktif ? 'ok' : 'bad'}">${j.aktif ? 'Aktif' : 'Nonaktif'}</span><span class="chip">${esc(j.untuk)}</span><span class="chip">${esc(j.platform)}</span><span class="chip purple">${esc(j.kategori || 'Umum')}</span>
     <h2 style="margin-top:6px">${esc(j.judul)}</h2>
     <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers${j.minGmv > 0 ? ' · min GMV ' + rp(j.minGmv) : ''} · deadline ${esc(j.deadline)}</div>
     <div class="small" style="margin-top:4px"><b>${esc(j.pelamar || 0)}</b> pelamar</div>
@@ -292,7 +330,7 @@ $('#joblist').addEventListener('click', async e => {
     } else if (t.dataset.toggle){
       await saveJob(id, {...j, aktif:!j.aktif}); toast('Status job diubah'); loadAll();
     } else {
-      if (!confirm('Hapus job "' + j.judul + '"? Data pelamar tetap tersimpan.')) return;
+      if (!confirm('Hapus job "' + j.judul + '" beserta seluruh lamaran dan materi anggota? Tindakan ini tidak dapat dibatalkan.')) return;
       await api('/admin/jobs/' + id, {method:'DELETE'}); toast('Job dihapus'); loadAll();
     }
   } catch (err) { toast(err.message); }
@@ -303,39 +341,62 @@ function proofHtml(id){
   const p = proofs.find(x => x.appId === id); if (!p) return '<p class="muted small" style="margin-top:8px">Bukti tugas belum dikirim.</p>';
   return `<div class="small" style="margin-top:8px"><b>Bukti tugas</b> · ${tgl(p.at)}<br>${safeUrl(p.link) ? `<a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">${esc(p.link)}</a>` : esc(p.link)}<br>${esc(p.note)}${p.hasImage ? `<br><button class="btn sm" data-img="${esc(id)}">Lihat screenshot</button>` : ''}</div>`;
 }
-const ST = {dikirim:['wait','Menunggu review'], diterima:['ok','Diterima'], ditolak:['bad','Ditolak']};
+const ST = {dikirim:['wait','Menunggu ACC ikut job'], diterima:['blue','Kirim materi'], report_submitted:['wait','Menunggu ACC report'], report_approved:['purple','Menunggu ACC payment'], paid:['ok','Selesai dibayar'], ditolak:['bad','Ditolak']};
 $('#filter').onchange = renderApps;
-let openMat = null;
-const MAT = [['link','Link materi / Google Drive'],['teks','Caption / teks video / komen'],['produk','Link produk'],['keterangan','Keterangan tambahan']];
-const matBlock = (m, i) => `<div data-matblock><p><b>Materi ${i+1}</b></p>${MAT.map(([k, label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}</div>`;
-const repView = a => Object.entries(a.reports || {}).map(([i, r]) => `<p><b>Report ${+i+1}</b>: ${esc(r.username)} ${/^https?:/i.test(r.postLink) ? `<a href="${esc(r.postLink)}" target="_blank" rel="noopener">Lihat posting</a>` : ''}${r.proof ? `<br><img src="${esc(r.proof)}" style="max-width:100%;max-height:260px">` : ''}<br>${r.status === 'setuju' ? '<b>Diterima ✓</b>' : r.status === 'revisi' ? '' : `<button class="btn sm p" data-rev="setuju" data-app="${esc(a.id)}" data-idx="${i}">Terima</button> <button class="btn sm" data-rev="revisi" data-app="${esc(a.id)}" data-idx="${i}">Revisi</button>`}</p>`).join('');
+$('#appSearch').oninput = renderApps;
+let activeStage = 'dikirim', openMat = null;
+const isEngagement = a => /like|komen|comment|share|follow/i.test(String(a.snap?.kategori || '') + ' ' + String(a.snap?.judul || ''));
+const matBlock = (m, i, a) => { const fields = [['link','Link'],['teks','Teks'],...(isEngagement(a) ? [] : [['produk','Link produk']]),['keterangan','Keterangan']]; return `<div data-matblock><p><b>Materi ${i+1}</b></p>${fields.map(([k,label]) => `<label>${label}</label><textarea data-mat="${k}" rows="2">${esc(m[k] || '')}</textarea>`).join('')}</div>`; };
+const repView = a => Object.entries(a.reports || {}).map(([i, r]) => `<p><b>Report ${+i+1}</b>: ${esc(r.username)} ${/^https?:/i.test(r.postLink) ? `<a href="${esc(r.postLink)}" target="_blank" rel="noopener">Lihat posting</a>` : ''}${r.proof ? `<br><img src="${esc(r.proof)}" style="max-width:100%;max-height:260px">` : ''}<br>${r.status === 'setuju' ? '<b>Diterima ✓</b>' : r.status === 'revisi' ? '<b>Perlu revisi</b>' : `<button class="btn sm p" data-rev="setuju" data-app="${esc(a.id)}" data-idx="${i}">Terima report</button> <button class="btn sm" data-rev="revisi" data-app="${esc(a.id)}" data-idx="${i}">Revisi</button>`}</p>`).join('');
 function matForm(a){
   const L = Array.isArray(a.materials) && a.materials.length ? a.materials : [{}];
-  return `<div class="card" style="margin-top:10px">${repView(a)}<b>Materi untuk pelamar</b><div data-matlist>${L.map(matBlock).join('')}</div>
+  return `<div class="card" style="margin-top:10px">${repView(a)}<b>Materi untuk pelamar</b><div data-matlist>${L.map((m,i)=>matBlock(m,i,a)).join('')}</div>
     <button class="btn sm" data-madd="1">+ Tambah materi</button> <button class="btn sm p" data-msave="${esc(a.id)}">Kirim materi</button></div>`;
 }
 function renderApps(){
-  const f = $('#filter').value, L = apps.filter(a => (!jobF || a.jobId === jobF) && (!f || (f === 'selesai' ? isDone(a) : a.status === f))), w = apps.filter(a => a.status === 'dikirim').length;
-  $('#cnt').textContent = w ? '(' + w + ')' : '';
+  const f = $('#filter').value, q = ($('#appSearch')?.value || '').toLowerCase();
+  const stage = f || activeStage;
+  const L = apps.filter(a => (!jobF || a.jobId === jobF) && (stage === 'all' || a.status === stage) && (!q || [a.data?.nama,a.snap?.judul,a.snap?.brand,a.data?.email].join(' ').toLowerCase().includes(q)));
+  const counts = {dikirim:0,diterima:0,report_submitted:0,report_approved:0};
+  apps.forEach(a => { if (a.status in counts) counts[a.status]++; });
+  Object.entries(counts).forEach(([k,v]) => { const el=$('#n-'+k); if(el) el.textContent=v; });
+  const w = counts.dikirim; $('#cnt').textContent = w ? '(' + w + ')' : '';
+  document.querySelectorAll('.stage-tab').forEach(b=>b.classList.toggle('active',b.dataset.stage===stage));
   $('#applist').innerHTML = L.length ? L.map(a => {
     const d = a.data || {}, s = a.snap || {}, st = ST[a.status] || ST.dikirim, link = safeUrl(d.link), wa = String(d.wa || '').replace(/\D/g, '');
+    const rate = Number(a.rate ?? s.fee ?? 0);
+    let action = '';
+    if (a.status === 'dikirim') action = `<button class="btn sm ok" data-st="diterima" data-id="${esc(a.id)}">✓ Terima anggota</button> <button class="btn sm bad" data-st="ditolak" data-id="${esc(a.id)}">Tolak</button>`;
+    if (a.status === 'diterima') action = `<button class="btn sm p" data-mopen="${esc(a.id)}">📂 Isi / edit materi</button>`;
+    if (a.status === 'report_submitted') action = `<button class="btn sm p" data-mopen="${esc(a.id)}">Periksa report</button>`;
+    if (a.status === 'report_approved') action = `<button class="btn sm ok" data-fee="${esc(a.id)}">✓ ACC Payment</button>`;
     return `<div class="card"><span class="chip ${st[0]}">${st[1]}</span><span class="chip">${esc(d.tipe)}</span>
     <h2 style="margin-top:6px">${esc(d.nama)}</h2>
     ${a.akunLain ? `<p><b>⚠️ Lamaran dari akun lama. Materi tidak akan tampil di akun anggota.</b><br><button class="btn sm p" data-pindah="${esc(a.id)}">Pindahkan ke akun aktif</button></p>` : ''}
     <div class="muted small">Melamar: ${esc(s.judul)} · ${esc(s.brand)} · ${tgl(a.at)}</div>
+    ${a.referralOwnerName ? `<div class="chip purple" style="margin-top:7px">Referral · anggota: ${esc(a.referralOwnerName)}</div>` : ''}
+    <div class="rate-line"><b>RATE</b><input type="number" min="0" step="1000" value="${rate}" data-rate-input="${esc(a.id)}"><b>${rp(rate)}</b><button class="btn sm" data-rate-save="${esc(a.id)}">Simpan rate</button></div>
     <div class="kv"><b>WhatsApp</b><span>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener noreferrer">+${esc(wa)}</a>` : '-'}</span>
     <b>Email</b><span>${esc(d.email)}</span><b>Platform</b><span>${esc(d.platform)}</span>
     <b>Link</b><span>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>` : esc(d.link)}</span>
     <b>Followers</b><span>${Number(d.followers || 0).toLocaleString('id-ID')}</span>
     ${d.gmv != null ? `<b>GMV</b><span>${rp(d.gmv)}</span>` : ''}${d.cart ? `<b>Keranjang kuning</b><span>${esc(d.cart)}</span>` : ''}</div>
     ${proofHtml(a.id)}
-    <div class="acts"><button class="btn sm ok" data-st="diterima" data-id="${esc(a.id)}">Terima</button>
-    <button class="btn sm bad" data-st="ditolak" data-id="${esc(a.id)}">Tolak</button>
-    <button class="btn sm" data-st="dikirim" data-id="${esc(a.id)}">Reset</button>${a.status === 'diterima' ? `<button class="btn sm" data-mopen="${esc(a.id)}">📂 Materi${a.materials?.length ? ' ✓' : ''}</button>` : ''}${earned.some(x => x.appId === a.id) ? (payouts.some(p => p.id === 'fee-' + a.id) ? '<span class="chip ok">Fee sudah ditransfer ✓</span>' : `<button class="btn sm ok" data-fee="${esc(a.id)}">💸 Terima Fee</button>`) : `<button class="btn sm p" data-earn="${esc(a.id)}">💰 Selesai, masuk saldo</button>`}</div>${openMat === a.id && a.status === 'diterima' ? matForm(a) : ''}</div>`;
-  }).join('') : '<div class="card muted">Belum ada pelamar.</div>';
+    <div class="acts">${action}${a.status === 'diterima' || a.status === 'report_submitted' ? `<button class="btn sm" data-mopen="${esc(a.id)}">Detail materi / report</button>` : ''}${a.status === 'paid' ? '<span class="chip ok">Pembayaran selesai ✓</span>' : ''}</div>
+    ${openMat === a.id && ['diterima','report_submitted'].includes(a.status) ? matForm(a) : ''}</div>`;
+  }).join('') : '<div class="card muted">Tidak ada anggota pada tahapan ini.</div>';
 }
+$('#stageTabs').addEventListener('click',e=>{const b=e.target.closest('[data-stage]');if(!b)return;activeStage=b.dataset.stage;$('#filter').value='';renderApps();});
 $('#applist').addEventListener('click', async e => {
   const t = e.target;
+  if (t.dataset.rateSave){
+    const input = t.parentElement.querySelector('[data-rate-input]'), rate = Number(input?.value);
+    if (!Number.isFinite(rate) || rate < 0) return toast('Rate tidak valid');
+    t.disabled = true;
+    try { await api('/admin/applications/' + t.dataset.rateSave, {method:'PUT', body:JSON.stringify({rate})}); toast('Rate anggota disimpan'); await loadAll(); }
+    catch(err){ toast(err.message); }
+    t.disabled = false; return;
+  }
   if (t.dataset.img){
     try { const d = await api('/admin/proofs/' + t.dataset.img); if (/^data:image\/jpeg;base64,/.test(d.image || '')){ const i = new Image(); i.src = d.image; i.style.cssText = 'max-width:100%;margin-top:8px'; t.replaceWith(i); } } catch (err) { toast(err.message); }
     return;
@@ -355,7 +416,7 @@ $('#applist').addEventListener('click', async e => {
   if (t.dataset.madd){
     const list = t.parentElement.querySelector('[data-matlist]');
     if (list.children.length >= 5){ toast('Maksimal 5 materi'); return; }
-    list.insertAdjacentHTML('beforeend', matBlock({}, list.children.length));
+    const app = apps.find(x=>x.id===t.closest('.card')?.querySelector('[data-msave]')?.dataset.msave); list.insertAdjacentHTML('beforeend', matBlock({}, list.children.length, app || {}));
     return;
   }
   if (t.dataset.msave){
@@ -412,7 +473,7 @@ function renderPayouts(){
   $('#pcnt').textContent = n ? '(' + n + ')' : '';
   $('#paylist').innerHTML = payouts.length ? payouts.map(p => `<div class="card"><span class="chip ${p.status === 'dibayar' ? 'ok' : 'wait'}">${p.status === 'dibayar' ? 'Sudah dibayar' : 'Menunggu dibayar'}</span>
     <h2 style="margin-top:6px">${rp(p.amount)} · ${esc(p.nama || 'Tanpa nama')}</h2>
-    ${p.judul ? `<div class="small muted">${esc(p.judul)}</div>` : ''}<div class="kv"><b>Tujuan</b><span>${esc(p.method)}</span><b>Nomor</b><span>${esc(p.account)}</span><b>Atas nama</b><span>${esc(p.holder)}</span><b>WA</b><span>${esc(p.wa || '-')}</span><b>Diminta</b><span>${tgl(p.at)}</span></div>
+    ${p.judul ? `<div class="small muted">${esc(p.judul)}</div>` : ''}${p.kind==='referral' ? '<span class="chip purple">Saldo referral</span>' : ''}<div class="kv"><b>Tujuan</b><span>${esc(p.method)}</span><b>Nomor</b><span>${esc(p.account)}</span><b>Atas nama</b><span>${esc(p.holder)}</span><b>WA</b><span>${esc(p.wa || '-')}</span><b>Diminta</b><span>${tgl(p.at)}</span></div>
     ${p.status === 'diminta' ? `<div class="acts"><button class="btn sm ok" data-pay="${esc(p.id)}">Sudah Bayar</button></div>` : ''}</div>`).join('') : '<div class="card muted">Belum ada permintaan pencairan.</div>';
 }
 $('#paylist').addEventListener('click', async e => {
@@ -497,7 +558,7 @@ $('#csv').onclick = () => {
 let jobF = '';
 const isDone = a => earned.some(e => e.appId === a.id);
 const goTab = n => document.querySelector(`[data-tab="${n}"]`).click();
-function seeJob(id, status){ jobF = id; $('#filter').value = status; renderApps(); goTab('pelamar'); }
+function seeJob(id, status){ jobF = id; $('#filter').value = status; if(status) activeStage=status; renderApps(); goTab('pelamar'); }
 $('#filter').insertAdjacentHTML('beforeend', '<option value="selesai">Selesai</option>');
 $('#joblist').addEventListener('click', e => { const t = e.target; if (t.dataset.see) seeJob(t.dataset.see, t.dataset.done ? 'selesai' : ''); });
 function renderStats(){
@@ -538,9 +599,10 @@ $('#quickAdd').onclick = () => { resetForm(); goTab('buat'); $('#judul').focus()
 $('#todayDate').textContent = new Date().toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
 function renderDash(){
   const pending = apps.filter(a => a.status === 'dikirim').length;
-  const reps = apps.filter(a => a.status === 'diterima' && Object.values(a.reports || {}).some(r => r.status !== 'setuju' && r.status !== 'revisi')).length;
-  const bayar = payouts.filter(p => p.status === 'diminta').length;
-  const todo = [[pending, 'Lamaran menunggu review', 'pelamar', 'dikirim'], [reps, 'Pelamar dengan report belum diperiksa', 'pelamar', 'diterima'], [bayar, 'Pencairan menunggu dibayar', 'bayar', '']].filter(x => x[0]);
+  const mats = apps.filter(a => a.status === 'diterima').length;
+  const reps = apps.filter(a => a.status === 'report_submitted').length;
+  const bayar = apps.filter(a => a.status === 'report_approved').length;
+  const todo = [[pending, 'ACC ikut job menunggu keputusan', 'pelamar', 'dikirim'], [mats, 'Anggota menunggu materi', 'pelamar', 'diterima'], [reps, 'Report menunggu persetujuan', 'pelamar', 'report_submitted'], [bayar, 'Payment menunggu ACC', 'pelamar', 'report_approved']].filter(x => x[0]);
   $('#actionList').innerHTML = todo.length ? todo.map(([n, t, k, s]) => `<div class="action-row"><div class="action-number">${n}</div><div class="action-text"><b>${t}</b></div><button class="btn sm" data-todo="${k}" data-status="${s}">Buka</button></div>`).join('') : '<p class="muted small">Tidak ada tindakan tertunda.</p>';
   const log = [...apps.map(a => [a.at, (a.data || {}).nama, 'melamar ' + ((a.snap || {}).judul || '')]), ...members.map(m => [m.createdAt, m.nama, 'mendaftar sebagai anggota']), ...payouts.map(p => [p.at, p.nama || 'Tanpa nama', 'meminta pencairan ' + rp(p.amount)])]
     .filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 6);
