@@ -615,19 +615,18 @@ function catatSaldo(u, jumlah, keterangan, unik){
 }
 function panelReferral(u){
   const code = u.referralCode || 'Kode muncul setelah profil lengkap';
-  const fees = db.apps.filter(a => a.userId === u.id && a.fee);
-  const lokal = (u.wallet?.transaksi || []).filter(t => !String(t.unik || '').startsWith('job-fee-'));
-  const tx = [...fees.filter(a => a.fee.paidAt).map(a => ({jumlah:a.fee.amount, keterangan:`JOB ${a.fee.judul}${a.snap?.brand ? ' - ' + a.snap.brand : ''}`, at:a.fee.paidAt, status:'sudah ditransfer'})), ...lokal].sort((a,b) => b.at - a.at);
-  const saldo = lokal.reduce((n,t) => n + Number(t.jumlah || 0), 0) + fees.filter(a => !a.fee.paidAt).reduce((n,a) => n + a.fee.amount, 0);
+  const jobTx = db.apps.filter(a => a.userId === u.id && a.fee).map(a => ({amount:a.fee.amount,judul:a.fee.judul || a.snap?.judul || 'Job',status:a.fee.paidAt?'sudah di payment admin':'menunggu payment admin',at:a.fee.paidAt || a.fee.at || a.at}));
   return `<div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:8px">+ ANGGOTA · Referral</h2>
-    <p class="muted small">Bagikan kode referral. Kamu mendapat bonus Rp50 setelah anggota yang kamu ajak menyelesaikan job pertamanya, ditambah Rp500 untuk setiap job referral yang report-nya disetujui admin. Anggota baru mendapat Rp10 setelah profil lengkap.</p>
+    <p class="muted small">Bonus referral diberikan setelah anggota yang kamu ajak menyelesaikan job dan fee job tersebut sudah dibayarkan admin. LIKE, KOMEN, SHARE, FOLLOW mendapat Rp150 per job. VIDEO dan VIDEO KERANJANG KUNING mendapat Rp500 per job.</p>
     <div class="field" style="margin:12px 0 8px"><label>Kode referral kamu</label><input type="text" readonly value="${esc(code)}"></div>
     ${u.referralCode ? `<button class="btn sm" type="button" data-act="copyReferral">Salin kode</button>` : '<span class="chip orange">Lengkapi profil 100% untuk mendapatkan kode</span>'}
-    <div class="kv"><div><span>Saldo</span><b>${rp(saldo)}</b></div><div><span>Total transaksi</span><b>${tx.length}</b></div><div><span>Anggota dari referral</span><b>${db.users.filter(x => String(x.referredByCode || '').toUpperCase() === String(u.referralCode || '').toUpperCase() && u.referralCode).length}</b></div></div>
-    <h3 style="font-size:16px;margin:8px 0">Riwayat saldo</h3>
-    ${tx.length ? tx.slice(0,12).map(x=>`<div class="check"><span><b>${x.jumlah>=0?'+':''}${rp(x.jumlah)}</b> · ${esc(x.keterangan)}<br><small class="muted">${jam(x.at)} · ${esc(x.status || 'belum dibayar')}</small></span></div>`).join('') : '<p class="muted small">Belum ada transaksi.</p>'}
+    <div class="kv"><div><span>Saldo job</span><b id="walletJobBalance">Memuat…</b></div><div><span>Saldo referral</span><b id="walletReferralBalance">Memuat…</b></div><div><span>Anggota referral</span><b>${db.users.filter(x => String(x.referredByCode || '').toUpperCase() === String(u.referralCode || '').toUpperCase() && u.referralCode).length}</b></div></div>
+    <h3 style="font-size:16px;margin:12px 0 6px">Riwayat saldo job</h3>
+    <div id="walletJobHistory">${jobTx.length ? jobTx.map(x=>`<div class="check"><span><b>+${rp(x.amount)}</b> · ${esc(x.judul)}<br><small class="muted">${jam(x.at)} · ${esc(x.status)}</small></span></div>`).join('') : '<p class="muted small">Belum ada saldo job.</p>'}</div>
+    <h3 style="font-size:16px;margin:14px 0 6px">Riwayat saldo referral</h3>
+    <div id="walletReferralHistory"><p class="muted small">Memuat riwayat referral…</p></div>
     <div style="border-top:2px dashed #d9d4ea;margin-top:16px;padding-top:14px">
-      <h3 style="font-size:17px;margin-bottom:5px">Rekening pencairan</h3><p class="muted small">Simpan rekening DANA atau bank agar admin dapat mengirim saldo kamu.</p>
+      <h3 style="font-size:17px;margin-bottom:5px">Rekening pencairan</h3><p class="muted small">Saldo referral dapat ditarik setelah terkumpul minimal Rp1.000. Saldo job dibayarkan langsung oleh admin setelah pekerjaan disetujui.</p>
       <form data-form="walletSave" style="margin-top:12px">
         <div class="field"><label>DANA · Nomor HP</label><input name="danaNomor" inputmode="numeric" placeholder="08xxxxxxxxxx"></div>
         <div class="field"><label>Nama pemilik DANA</label><input name="danaNama" placeholder="Nama sesuai akun DANA"></div>
@@ -640,9 +639,9 @@ function panelReferral(u){
         <button class="btn sm primary" type="submit">Simpan rekening</button>
       </form>
       <form data-form="walletWithdraw" style="margin-top:16px">
-        <div class="field"><label>Metode pencairan</label><select name="method"><option value="dana">DANA</option><option value="bank0">Bank 1</option><option value="bank1">Bank 2</option></select></div>
-        <button class="btn block" type="submit">Ajukan pencairan saldo</button>
-        <p class="hint">Permintaan akan masuk ke admin untuk diproses. Saldo dipotong saat permintaan dibuat.</p>
+        <div class="field"><label>Metode pencairan saldo referral</label><select name="method"><option value="dana">DANA</option><option value="bank0">Bank 1</option><option value="bank1">Bank 2</option></select></div>
+        <button class="btn block" type="submit">Tarik saldo referral</button>
+        <p class="hint">Minimal saldo referral Rp1.000. Saldo job tidak ikut ditarik dari menu ini.</p>
       </form>
       <div id="walletStatus" class="muted small" style="margin-top:8px"></div>
     </div>
@@ -767,7 +766,7 @@ function jobCard(u, j, lihatSaja){
     <p class="d">${esc(j.deskripsi)}</p>
     <div class="job-f"><div><div class="fee">${rp(j.fee)}</div></div><div class="small" style="font-weight:800">${s.ended?'⏰':'⏳'} ${s.txt}${j.kuota?` · ${num(j.kuota)} slot`:''}</div>${aksi}</div></article>`;
 }
-const STATUS = {dikirim:['wait','⏳ Menunggu review admin'], diterima:['ok','Diterima · menunggu materi'], ditolak:['bad','Belum cocok'], report_submitted:['wait','Menunggu konfirmasi admin'], report_approved:['ok','Report disetujui · belum dibayar'], paid:['ok','Sudah dibayarkan']};
+const STATUS = {dikirim:['wait','⏳ Menunggu review admin'], diterima:['ok','Diterima · menunggu materi'], ditolak:['bad','Belum cocok'], report_submitted:['wait','Menunggu konfirmasi admin'], report_approved:['ok','Report disetujui · menunggu pembayaran'], paid:['ok','Sudah dibayarkan']};
 function statusChip(a){ const [c,t] = STATUS[a.status] || ['wait','Menunggu pembaruan']; return `<span class="chip ${c==='ok'?'ok':c==='bad'?'bad':'orange'}">${t}</span>`; }
 
 /* ---------- tab: dashboard ---------- */
@@ -850,11 +849,11 @@ function jobListHTML(u){
 }
 
 /* ---------- materi & jenis report ---------- */
-const isEngagementJob = a => /like|komen|comment|follow/i.test(String((a.snap||{}).kategori||'')+' '+String((a.snap||{}).judul||''));
+const isEngagementJob = a => /like|komen|comment|share|follow/i.test(String((a.snap||{}).kategori||'')+' '+String((a.snap||{}).judul||''));
 const platformKey = a => String(a.snap?.platform || a.data?.platform || '').toLowerCase();
 const materialValue = (m, ...keys) => { for (const k of keys) if (m && m[k] != null && String(m[k]).trim()) return String(m[k]); return ''; };
 const firstUrl = v => (String(v).match(/https?:\/\/\S+/i) || [v])[0];
-function renderMaterial(m, i, upload){
+function renderMaterial(m, i, upload, app){
     const link=materialValue(m,'link','driveLink','materiLink','url');
     const teks=materialValue(m,'teks','caption','teksVideo','komentar','copyText');
     const produk=materialValue(m,'produk','productLink','tautanProduk');
@@ -863,12 +862,18 @@ function renderMaterial(m, i, upload){
       <p class="small" style="margin-top:8px"><b>LINK DRIVE / LINK MATERI:</b><br>${link?`<a href="${esc(normUrl(link)||link)}" target="_blank" rel="noopener">${esc(link)}</a>`:'-'}</p>
       <p class="small" style="margin-top:8px"><b>CAPTION / TEKS VIDEO / KOMEN (TINGGAL COPAS):</b><br>${esc(teks||'-').replace(/\n/g,'<br>')}</p>
       ${teks?`<button class="btn sm" type="button" data-act="copyText" data-id="${esc(teks)}">SALIN TEKS</button>`:''}
-      <p class="small" style="margin-top:8px"><b>TAUTKAN PRODUK:</b><br>${produk?`<a href="${esc(normUrl(firstUrl(produk))||firstUrl(produk))}" target="_blank" rel="noopener">${esc(produk)}</a>`:'-'}</p>
+      ${isEngagementJob(app) ? '' : `<p class="small" style="margin-top:8px"><b>TAUTKAN PRODUK:</b><br>${produk?`<a href="${esc(normUrl(firstUrl(produk))||firstUrl(produk))}" target="_blank" rel="noopener">${esc(produk)}</a>`:'-'}</p>`}
       <p class="small" style="margin-top:8px"><b>KETERANGAN TAMBAHAN:</b><br>${esc(ket||'-')}</p>
       ${upload}</div>`;
 }
 /* Username diambil dari link akun yang dipakai saat melamar (link pendek tidak memuat username). */
-const tiktokUser = link => { const m = String(link || '').match(/tiktok\.com\/@([A-Za-z0-9._]+)/i); return m ? '@' + m[1] : ''; };
+const tiktokUser = link => {
+  const v=String(link||'').trim();
+  if(/^@?[A-Za-z0-9._-]{2,50}$/.test(v)) return '@'+v.replace(/^@/,'');
+  let m=v.match(/(?:tiktok\.com|instagram\.com|threads\.net)\/@?([A-Za-z0-9._]+)/i);
+  if(!m) m=v.match(/(?:shopee\.co\.id|shopee\.com)\/([A-Za-z0-9._-]+)/i);
+  return m ? '@'+m[1].replace(/^@/,'') : '';
+};
 /* ---------- tab: job saya ---------- */
 function tabSaya(u){
   const mine = db.apps.filter(a => a.userId === u.id).sort((a,b) => b.at - a.at);
@@ -879,14 +884,13 @@ function tabSaya(u){
       const platform = platformKey(a);
       const isTaskEngagement = isEngagementJob(a);
       const reports = a.reports || {};
-      const uname = tiktokUser(d.link);
-      const needSs = isTaskEngagement || a.wajibSs;
+      const profileLink = u.profil?.[platform.toLowerCase()] || d.link;
+      const uname = d.username || tiktokUser(profileLink) || tiktokUser(d.link); 
       const repForm = i => reports[i] && reports[i].status !== 'revisi' ? `<div class="note" style="margin:14px 0 0">Report ${i+1}: <b>${reports[i].status === 'setuju' ? 'DITERIMA' : 'Menunggu pemeriksaan'}</b></div>` : `<form data-form="report" data-id="${esc(a.id)}" style="margin-top:14px;padding-top:14px;border-top:2px dashed #cfc8e6"><h3 style="font-size:16px;margin-bottom:10px">UPLOAD HASIL PENGERJAAN</h3><input type="hidden" name="mi" value="${i}">
-        <div class="field"><label>Username ${esc(s.platform || 'TikTok')}</label><input type="text" name="username" required placeholder="@username" value="${esc(uname)}" ${uname ? 'readonly' : ''}></div>
-        ${isTaskEngagement ? '' : '<div class="field"><label>Link Posting</label><input name="postLink" type="url" placeholder="https://..." required></div>'}
-        ${needSs ? '<div class="field"><label>Screenshot (wajib)</label><input name="proof" type="file" accept="image/*" required></div>' : ''}
+        <div class="field"><label>Username ${esc(s.platform || 'TikTok')} (otomatis dari akun terdaftar)</label><input type="text" name="username" required placeholder="Username akun terdaftar" value="${esc(uname)}" readonly></div>
+        <div class="field"><label>Link posting</label><input type="url" name="postLink" required placeholder="https://..." inputmode="url"></div>
         <button class="btn primary block">Kirim Report ${i+1}</button></form>`;
-      const materialHTML = mats.map((m,i) => renderMaterial(m, i, repForm(i))).join('');
+      const materialHTML = mats.map((m,i) => renderMaterial(m, i, repForm(i), a)).join('');
       const reportForm = '';
       return `<article class="job"><div class="job-h"><div class="bav" style="background:${bavColor(s.brand)}">${esc(initial(s.brand))}</div><div class="t"><small>${esc(s.brand)}</small><h3>${esc(s.judul)}</h3></div></div>
         <div class="chips"><span class="chip">${esc(s.platform)}</span><span class="chip">${num(d.followers || 0)} followers</span>${d.gmv != null ? `<span class="chip sky">GMV ${rp(d.gmv)}</span>` : ''}${d.cart ? `<span class="chip">${esc(d.cart)}</span>` : ''}</div>
@@ -894,7 +898,9 @@ function tabSaya(u){
         <div class="job-f"><div class="fee">${rp(s.fee || 0)}</div>${a.status === 'diterima' && mats.length ? '<span class="chip">Diterima · materi tersedia</span>' : statusChip(a)}</div>
         <button class="btn sm" type="button" data-act="again" data-id="${esc(a.jobId)}">+ Daftar lagi pakai akun lain</button>
         ${a.status === 'diterima' ? `<div class="note"><b>${mats.length?'MATERI TERSEDIA ! Langsung gas upload yaa':'MATERI SEDANG DISIAPKAN'}</b><br>${mats.length?'Materi dari admin sudah tersedia. Buka materi sebelum mulai mengerjakan.':'Mohon ditunggu, materi sedang disiapkan brand! Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin nantinya.'}</div>${mats.length ? `<button class="btn primary block" type="button" data-act="toggleMaterials" data-id="${esc(a.id)}">📂 Ambil Materi (${mats.length})</button><div id="materials_${esc(a.id)}" hidden><h3 style="font-size:17px;margin-top:12px">MATERI CAMPAIGN</h3>${materialHTML}</div>${reportForm}` : ''}` : ''}
-        ${a.status === 'report_approved' ? `<div class="note">Report disetujui admin. Fee ${rp(s.fee||0)} tercatat di saldo dengan status belum dibayar.</div>` : ''}
+        ${a.status === 'report_submitted' ? `<div class="note">Report berhasil dikirim. Saat ini menunggu pemeriksaan dan persetujuan admin.</div>` : ''}
+        ${a.status === 'report_approved' ? `<div class="note">Report disetujui admin. Fee ${rp(s.fee||0)} sudah tercatat dan menunggu pembayaran.</div>` : ''}
+        ${a.status === 'paid' ? `<div class="note">Pembayaran fee ${rp(s.fee||0)} sudah dikonfirmasi oleh admin. Terima kasih!</div>` : ''}
       </article>`;
     }).join('')}</div>` : '<div class="empty"><div class="em"></div><h3>Belum ada job diambil</h3><p class="muted" style="margin:4px 0 14px">Yuk cari job yang cocok.</p><button class="btn primary" data-act="tab" data-id="job">Lihat Job Running</button></div>'}
     ${panelReferral(u)}`;
@@ -966,7 +972,11 @@ async function refreshWalletPanel(u){
     set('danaNomor',d.dana?.nomor); set('danaNama',d.dana?.nama);
     set('bank0Bank',d.banks?.[0]?.bank); set('bank0Nomor',d.banks?.[0]?.nomor); set('bank0Nama',d.banks?.[0]?.nama);
     set('bank1Bank',d.banks?.[1]?.bank); set('bank1Nomor',d.banks?.[1]?.nomor); set('bank1Nama',d.banks?.[1]?.nama);
-    const b = document.getElementById('walletStatus'); if(b) b.textContent = `Saldo server: ${rp(d.saldo)} · Riwayat pencairan: ${(d.riwayat||[]).length}`;
+    const jb=document.getElementById('walletJobBalance'), rb=document.getElementById('walletReferralBalance');
+    if(jb) jb.textContent=rp(d.saldoJob||0); if(rb) rb.textContent=rp(d.saldoReferral||0);
+    const jh=document.getElementById('walletJobHistory'); if(jh) jh.innerHTML=(d.jobTransactions||[]).length ? d.jobTransactions.map(x=>`<div class="check"><span><b>+${rp(x.amount)}</b> · ${esc(x.judul)}<br><small class="muted">${jam(x.at)} · ${esc(x.status)}</small></span></div>`).join('') : '<p class="muted small">Belum ada saldo job.</p>';
+    const rh=document.getElementById('walletReferralHistory'); if(rh) rh.innerHTML=(d.referralTransactions||[]).length ? d.referralTransactions.map(x=>`<div class="check"><span><b>${x.amount>=0?'+':''}${rp(x.amount)}</b> · ${esc(x.judul)}<br><small class="muted">${jam(x.at)} · ${esc(x.status)}</small></span></div>`).join('') : '<p class="muted small">Belum ada saldo referral.</p>';
+    const b = document.getElementById('walletStatus'); if(b) b.textContent = `Saldo referral dapat ditarik mulai Rp1.000 · Riwayat pencairan: ${(d.riwayat||[]).length}`;
   } catch(e) { if(status) status.textContent = e.message; }
 }
 
@@ -976,7 +986,7 @@ function render(){
   const u = me();
   $('#root').innerHTML = u ? shell(u) : landing();
   if (u && panel){ (u.notifs || []).forEach(n => n.read = true); save(); }
-  if (u && tab === 'dash') refreshWalletPanel(u);
+  if (u && (tab === 'dash' || tab === 'saya')) refreshWalletPanel(u);
 }
 
 /* ================= AKSI ================= */
@@ -1168,7 +1178,7 @@ document.addEventListener('submit', async e => {
     if (hasCart && !f.cart) return err('Pilih keranjang kuning: ada atau tidak ada.');
     if (!f.bersedia) return err('Centang dulu pernyataan bersedia mengikuti job ini.');
     const app = {id:uid(), userId:u.id, jobId:j.id, status:'dikirim', at:Date.now(), sync:'pending', justSent:true,
-      snap:{judul:j.judul, brand:j.brand, fee:j.fee, platform:j.platform, untuk:j.untuk},
+      snap:{judul:j.judul, brand:j.brand, fee:j.fee, platform:j.platform, untuk:j.untuk, kategori:j.kategori},
       data:{nama:u.profil.nama, wa:u.profil.wa, email:u.email, tipe:u.tipe, platform:j.platform, referralCode:u.referralCode||null, referredByCode:u.referredByCode||null, link:normUrl(f.link), followers:fol, ...(needGmv ? {gmv:Number(f.gmv)} : {}), ...(hasCart ? {cart:f.cart} : {}), bersedia:true}};
     again = null; db.apps.push(app); save(); render(); scrollTo(0,0);
     toast('Pendaftaran terkirim! Mohon ditunggu, materi sedang disiapkan brand. Creator & buzzer menunggu di-ACC dan dikirim materi oleh admin.');
@@ -1190,11 +1200,11 @@ document.addEventListener('submit', async e => {
     if (Source.isDemo()) return toast('Backend PLAPI belum tersambung.');
     const key = localStorage.getItem('plapi.kunci.' + u.id) || '';
     if (key.length < 20) return toast('Silakan login ulang untuk mengelola saldo.');
-    if (!confirm('Ajukan pencairan seluruh saldo yang tersedia?')) return;
+    if (!confirm('Ajukan pencairan saldo referral? Minimal Rp1.000. Saldo job tidak ikut ditarik.')) return;
     try {
       const r = await fetch(apiBase()+'/wallet/withdraw',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:u.id,key,method:f.method})}), d=await r.json();
       if(!r.ok) throw new Error(d.error||'Gagal mengajukan pencairan');
-      toast('Permintaan pencairan terkirim ke admin.'); refreshWalletPanel(u);
+      toast('Permintaan pencairan saldo referral terkirim ke admin.'); refreshWalletPanel(u);
     } catch(e) { toast(e.message); }
   }
 });
@@ -1206,18 +1216,11 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   const app=db.apps.find(x=>x.id===form.dataset.id && x.userId===sid);
   if(!app) return toast('Data job tidak ditemukan.');
-  const fd=new FormData(form), file=fd.get('proof');
-  const isEngagement=isEngagementJob(app);
+  const fd=new FormData(form);
   const postLink=String(fd.get('postLink')||'').trim();
-  if(!String(fd.get('username')||'').trim()) return toast('Username platform wajib diisi.');
-  if(!isEngagement && !/^https?:\/\//i.test(postLink)) return toast('Link posting wajib diisi dengan URL yang valid.');
-  if((isEngagement || app.wajibSs) && (!file || !file.size)) return toast('Screenshot pengerjaan wajib diunggah.');
-  let proofData='';
-  if(file && file.size){
-    if(file.size>1300000) return toast('Ukuran screenshot maksimal 1,3 MB.');
-    proofData=await new Promise(resolve=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>resolve('');r.readAsDataURL(file);});
-  }
-  app.report={username:String(fd.get('username')||'').trim(),postLink:isEngagement?'':postLink,proof:proofData,note:String(fd.get('note')||''),status:'submitted',statusLabel:'Menunggu konfirmasi admin',at:Date.now()};
+  if(!String(fd.get('username')||'').trim()) return toast('Username akun belum dapat dibaca. Lengkapi username/link akun di profil.');
+  if(!/^https?:\/\//i.test(postLink)) return toast('Masukkan link posting yang valid.');
+  app.report={username:String(fd.get('username')||'').trim(),postLink,proof:'',note:'',status:'submitted',statusLabel:'Menunggu konfirmasi admin',at:Date.now()};
   const idx=+fd.get('mi')||0, rep=app.report; delete app.report;
   if(!Source.isDemo()){
     let ok=false; try{ok=(await fetch(apiBase()+'/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({applicationId:app.id,userId:app.userId,idx,report:rep})})).ok;}catch{}
@@ -1237,13 +1240,7 @@ async function syncExtendedApplication(x,a){
   if(x.status==='report_approved' && !a.creatorFeeCredited){
     const owner=db.users.find(u=>u.id===a.userId);
     if(owner){catatSaldo(owner,Number(a.snap?.fee||0),`Job ${a.snap?.judul||''}`,`job-fee-${a.id}`);a.creatorFeeCredited=true;}
-    const member=db.users.find(u=>u.id===a.userId), referrer=member?.referredByCode?cariPemilikReferral(member.referredByCode,member.id):null;
-    if(referrer && !a.referralFirstBonusPaid){
-      const alreadyFirst=db.apps.some(x=>x.id!==a.id && x.userId===member.id && x.status==='report_approved');
-      if(!alreadyFirst) catatSaldo(referrer,50,`${member.nama||member.profil?.nama||'Anggota'} menyelesaikan job pertama`, `ref-first-${member.id}`);
-      a.referralFirstBonusPaid=true;
-    }
-    if(referrer && !a.referralJobBonusPaid){catatSaldo(referrer,500,`${member.nama||member.profil?.nama||'Anggota'} menyelesaikan JOB`, `ref-job-${a.id}`);a.referralJobBonusPaid=true;}
+
   }
   if(x.status==='paid'){
     const owner=db.users.find(u=>u.id===a.userId);
@@ -1280,13 +1277,19 @@ async function refreshJobs(){
       const r = await fetch(apiBase() + '/applications?userId=' + encodeURIComponent(sid));
       if (r.ok){
         let ch = false;
-        for (const x of await r.json()){
+        const serverApps = await r.json();
+        const serverIds = new Set(serverApps.map(x => x.id));
+        for (const x of serverApps){
           let a = db.apps.find(v => v.id === x.id);
           /* lamaran ada di server tapi belum ada di perangkat ini */
           if (!a && x.snap){ a = {id:x.id, userId:sid, jobId:x.jobId, status:x.status, at:x.at, sync:'terkirim', snap:x.snap, data:x.data || {}}; db.apps.push(a); ch = true; }
           if (a && a.userId !== sid){ a.userId = sid; ch = true; }
           if (a){ const before=JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited,fee:a.fee,wajibSs:a.wajibSs}); await syncExtendedApplication(x,a); if(before!==JSON.stringify({reports:a.reports,status:a.status,materials:a.materials,report:a.report,creatorFeeCredited:a.creatorFeeCredited,fee:a.fee,wajibSs:a.wajibSs})) ch=true; }
         }
+        /* Lamaran yang sudah dihapus admin (ditolak / job dihapus) ikut hilang dari perangkat anggota. */
+        const beforeCount = db.apps.length;
+        db.apps = db.apps.filter(a => a.userId !== sid || serverIds.has(a.id));
+        if (db.apps.length !== beforeCount) ch = true;
         if (ch){ save(); renderAman(); }
       }
     } catch {}
