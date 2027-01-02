@@ -615,13 +615,60 @@ function catatSaldo(u, jumlah, keterangan, unik){
 }
 function panelReferral(u){
   const code = u.referralCode || 'Kode muncul setelah profil lengkap';
+  const anggota = u.referralCode
+    ? db.users.filter(x => String(x.referredByCode || '').trim().toUpperCase() === String(u.referralCode).trim().toUpperCase())
+    : [];
+  const totalProfil = anggota.filter(x => lengkap(x)).length;
+  const totalIkutJob = anggota.filter(x => db.apps.some(a => a.userId === x.id)).length;
+  const totalLamaran = anggota.reduce((n,x) => n + db.apps.filter(a => a.userId === x.id).length, 0);
+  const daftarAnggota = anggota.length ? anggota.map((x,i) => {
+    const profilPct = persen(x);
+    const apps = db.apps.filter(a => a.userId === x.id).sort((a,b) => b.at-a.at);
+    const nama = x.profil?.nama || x.nama || 'Anggota PLAPI';
+    const statusProfil = lengkap(x)
+      ? '<span class="chip ok">Profil lengkap</span>'
+      : `<span class="chip orange">Profil ${profilPct}%</span>`;
+    const statusJob = apps.length
+      ? `<span class="chip sky">${apps.length} job diikuti</span>`
+      : '<span class="chip">Belum ikut job</span>';
+    const detailJob = apps.length ? `<div style="margin-top:9px;display:grid;gap:7px">${apps.map(a => `
+      <div style="padding:9px 10px;background:#faf9fc;border:1px solid #e7e2ef;border-radius:10px">
+        <b class="small">${esc(a.snap?.judul || 'Job')}</b>
+        <div class="small muted">${esc(a.snap?.brand || 'Brand')} · ${jam(a.at)}</div>
+        <div style="margin-top:5px">${statusChip(a)}</div>
+      </div>`).join('')}</div>` : '';
+    return `<details style="padding:12px 0;border-bottom:1px solid #eeeaf4">
+      <summary style="display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none">
+        <span class="bav" style="width:38px;height:38px;font-size:16px;background:${bavColor(nama)}">${esc(initial(nama))}</span>
+        <span style="flex:1;min-width:0"><b style="display:block;overflow-wrap:anywhere">${i+1}. ${esc(nama)}</b><small class="muted">${esc(x.tipe ? (TIPE[x.tipe]?.nama || x.tipe) : 'Anggota')} · Terdaftar ${jam(x.createdAt || parseInt(String(x.id).slice(0,-5),36) || Date.now())}</small></span>
+        <span style="font-size:18px">⌄</span>
+      </summary>
+      <div style="padding:10px 0 0 47px">
+        <div class="chips">${statusProfil}${statusJob}</div>
+        <div class="small muted" style="margin-top:7px">Kelengkapan profil: <b>${profilPct}%</b> · Total pendaftaran job: <b>${apps.length}</b></div>
+        ${detailJob}
+      </div>
+    </details>`;
+  }).join('') : '<p class="muted small" style="padding:12px 0">Belum ada anggota yang mendaftar menggunakan kode referral kamu.</p>';
   const jobTx = db.apps.filter(a => a.userId === u.id && a.fee).map(a => ({amount:a.fee.amount,judul:a.fee.judul || a.snap?.judul || 'Job',status:a.fee.paidAt?'sudah di payment admin':'menunggu payment admin',at:a.fee.paidAt || a.fee.at || a.at}));
   return `<div class="card" style="margin:0 0 18px"><h2 style="font-size:20px;margin-bottom:8px">+ ANGGOTA · Referral</h2>
     <p class="muted small">Bonus referral diberikan setelah anggota yang kamu ajak menyelesaikan job dan fee job tersebut sudah dibayarkan admin. LIKE, KOMEN, SHARE, FOLLOW mendapat Rp150 per job. VIDEO dan VIDEO KERANJANG KUNING mendapat Rp500 per job.</p>
     <div class="field" style="margin:12px 0 8px"><label>Kode referral kamu</label><input type="text" readonly value="${esc(code)}"></div>
     ${u.referralCode ? `<button class="btn sm" type="button" data-act="copyReferral">Salin kode</button>` : '<span class="chip orange">Lengkapi profil 100% untuk mendapatkan kode</span>'}
-    <div class="kv"><div><span>Saldo job</span><b id="walletJobBalance">Memuat…</b></div><div><span>Saldo referral</span><b id="walletReferralBalance">Memuat…</b></div><div><span>Anggota referral</span><b>${db.users.filter(x => String(x.referredByCode || '').toUpperCase() === String(u.referralCode || '').toUpperCase() && u.referralCode).length}</b></div></div>
-    <h3 style="font-size:16px;margin:12px 0 6px">Riwayat saldo job</h3>
+    <div class="kv">
+      <div><span>Saldo job</span><b id="walletJobBalance">Memuat…</b></div>
+      <div><span>Saldo referral</span><b id="walletReferralBalance">Memuat…</b></div>
+      <div><span>Total anggota referral</span><b>${anggota.length}</b></div>
+      <div><span>Profil lengkap</span><b>${totalProfil}</b></div>
+      <div><span>Sudah ikut job</span><b>${totalIkutJob}</b></div>
+      <div><span>Total pendaftaran job anggota</span><b>${totalLamaran}</b></div>
+    </div>
+    <div style="border-top:1px solid #eeeaf4;margin-top:14px;padding-top:12px">
+      <h3 style="font-size:17px;margin-bottom:4px">Daftar anggota referral</h3>
+      <p class="muted small">Lihat siapa yang sudah mendaftar, progres kelengkapan profil, dan job yang mereka ikuti. Tekan nama anggota untuk melihat detail job.</p>
+      ${daftarAnggota}
+    </div>
+    <h3 style="font-size:16px;margin:16px 0 6px">Riwayat saldo job</h3>
     <div id="walletJobHistory">${jobTx.length ? jobTx.map(x=>`<div class="check"><span><b>+${rp(x.amount)}</b> · ${esc(x.judul)}<br><small class="muted">${jam(x.at)} · ${esc(x.status)}</small></span></div>`).join('') : '<p class="muted small">Belum ada saldo job.</p>'}</div>
     <h3 style="font-size:16px;margin:14px 0 6px">Riwayat saldo referral</h3>
     <div id="walletReferralHistory"><p class="muted small">Memuat riwayat referral…</p></div>
