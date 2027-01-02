@@ -155,7 +155,10 @@ body,.topbar{background:#f3f4f8}.topbar{background:#fff}
         </div>
         <div class="row">
           <div><label>Jenis Job</label><select id="kategori"><option value="LIKE">LIKE</option><option value="KOMEN">KOMEN</option><option value="SHARE">SHARE</option><option value="FOLLOW">FOLLOW</option><option value="VIDEO KERANJANG KUNING">VIDEO KERANJANG KUNING</option><option value="VIDEO">VIDEO</option></select></div>
-          <div><label>Deadline</label><input id="deadline" type="date"></div>
+          <div><label>Job Mulai (Tanggal)</label><input id="tanggalMulai" type="date"></div>
+        </div>
+        <div class="field">
+          <label>Deadline</label><input id="deadline" type="date">
         </div>
         <div class="row">
           <div><label>Fee (Rp)</label><input id="fee" type="number" inputmode="numeric" min="0"></div>
@@ -276,13 +279,14 @@ async function loadAll(){
 }
 
 /* ---------- JOB ---------- */
-const F = ['judul','brand','untuk','platform','kategori','deadline','fee','kuota','minf','mingmv','desk','ket'];
+const F = ['judul','brand','untuk','platform','kategori','tanggalMulai','deadline','fee','kuota','minf','mingmv','desk','ket'];
 function resetForm(){
   editing = null; F.forEach(k => $('#' + k).value = ''); $('#untuk').value = 'semua'; $('#platform').value = 'TikTok';
   $('#kategori').value = 'LIKE'; $('#barter').checked = false; $('#wajibss').checked = false; $('#aktif').checked = true; $('#ftitle').textContent = 'Tambah Job Baru'; $('#cancel').hidden = true; $('#ferr').innerHTML = '';
 }
 $('#cancel').onclick = () => { resetForm(); goTab('job'); };
 const body = () => ({judul:$('#judul').value, brand:$('#brand').value, untuk:$('#untuk').value, platform:$('#platform').value, kategori:$('#kategori').value,
+  tanggalMulai:$('#tanggalMulai').value,
   deadline:$('#deadline').value, fee:$('#fee').value, kuota:$('#kuota').value, minFollowers:$('#minf').value, minGmv:$('#mingmv').value, deskripsi:$('#desk').value, ketentuan:$('#ket').value, barter:$('#barter').checked, wajibSs:$('#wajibss').checked, aktif:$('#aktif').checked});
 const saveJob = (id, b) => api(id ? '/admin/jobs/' + id : '/admin/jobs', {method:id ? 'PUT' : 'POST', body:JSON.stringify(b)});
 $('#save').onclick = async () => {
@@ -311,7 +315,7 @@ function renderJobs(){
   $('#joblist').innerHTML = L.length ? L.slice((jpage - 1) * PER, jpage * PER).map(j => `<div class="card">
     <span class="chip ${j.aktif ? 'ok' : 'bad'}">${j.aktif ? 'Aktif' : 'Nonaktif'}</span><span class="chip">${esc(j.untuk)}</span><span class="chip">${esc(j.platform)}</span><span class="chip purple">${esc(j.kategori || 'Umum')}</span>
     <h2 style="margin-top:6px">${esc(j.judul)}</h2>
-    <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers${j.minGmv > 0 ? ' · min GMV ' + rp(j.minGmv) : ''} · deadline ${esc(j.deadline)}</div>
+    <div class="muted small">${esc(j.brand)} · ${rp(j.fee)} · kuota ${esc(j.kuota)} · min ${Number(j.minFollowers).toLocaleString('id-ID')} followers${j.minGmv > 0 ? ' · min GMV ' + rp(j.minGmv) : ''} · mulai ${esc(j.tanggalMulai || '-')} · deadline ${esc(j.deadline || '-')}</div>
     <div class="small" style="margin-top:4px"><b>${esc(j.pelamar || 0)}</b> pelamar</div>
     <div class="acts"><button class="btn sm p" data-see="${esc(j.id)}">Lihat pelamar</button> <button class="btn sm p" data-see="${esc(j.id)}" data-done="1">Job selesai (${apps.filter(a => a.jobId === j.id && isDone(a)).length})</button> <button class="btn sm" data-edit="${esc(j.id)}">Edit</button>
     <button class="btn sm" data-toggle="${esc(j.id)}">${j.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
@@ -324,7 +328,7 @@ $('#joblist').addEventListener('click', async e => {
   try {
     if (t.dataset.edit){
       editing = id; $('#judul').value = j.judul; $('#brand').value = j.brand; $('#untuk').value = j.untuk; $('#platform').value = j.platform;
-      $('#kategori').value = j.kategori; $('#deadline').value = j.deadline || ''; $('#fee').value = j.fee; $('#kuota').value = j.kuota; $('#minf').value = j.minFollowers; $('#mingmv').value = j.minGmv || '';
+      $('#kategori').value = j.kategori; $('#tanggalMulai').value = j.tanggalMulai || ''; $('#deadline').value = j.deadline || ''; $('#fee').value = j.fee; $('#kuota').value = j.kuota; $('#minf').value = j.minFollowers; $('#mingmv').value = j.minGmv || '';
       $('#desk').value = j.deskripsi; $('#ket').value = (j.ketentuan || []).join('\n'); $('#barter').checked = !!j.barter; $('#wajibss').checked = !!j.wajibSs; $('#aktif').checked = !!j.aktif;
       $('#ftitle').textContent = 'Edit Job'; $('#cancel').hidden = false; goTab('buat');
     } else if (t.dataset.toggle){
