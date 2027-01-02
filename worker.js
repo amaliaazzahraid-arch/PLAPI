@@ -189,7 +189,25 @@ async function wallet(req, env, path, ctx) {
   }
   const saldo = (await env.DB.prepare(`SELECT ${SALDO} AS s`).bind(userId).first()).s;
   const { results } = await env.DB.prepare('SELECT amount,method,status,at,paid_at FROM payouts WHERE user_id=? ORDER BY at DESC LIMIT 20').bind(userId).all();
-  return json({ saldo, dana: data.dana || {}, banks: data.banks || [], riwayat: results });
+  /* Referral: daftar anggota dibaca dari server, karena mereka mendaftar di HP lain.
+     Hanya nama dan progres yang dikirim (tanpa WA / email). */
+  let anggota = [];
+  const me = await env.DB.prepare('SELECT id,nama,wa,profil FROM members WHERE id=?').bind(userId).first();
+  if (me) {
+    const base = referralCodeFor(me);
+    const { results: refs } = await env.DB.prepare(`SELECT r.user_id,r.code,r.at,m.nama,m.profil,
+      (SELECT COUNT(*) FROM applications a WHERE a.user_id=r.user_id) AS job
+      FROM referrals r JOIN members m ON m.id=r.user_id WHERE r.user_id<>? ORDER BY r.at DESC`).bind(userId).all();
+    anggota = refs.filter(x => {
+      const c = String(x.code || '').toUpperCase();
+      return c === base || (c.startsWith(base) && /^[2-9]$/.test(c.slice(base.length)));
+    }).map(x => ({ nama: x.nama || 'Anggota PLAPI', at: x.at, lengkap: profileComplete(parse(x.profil)), job: x.job }));
+  }
+  const { results: bonus } = await env.DB.prepare("SELECT amount,judul,at FROM wallet_bonus WHERE user_id=? AND kind LIKE 'referral%' ORDER BY at DESC").bind(userId).all();
+  const saldoReferral = Math.max(0, Math.min(saldo, bonus.reduce((n, x) => n + x.amount, 0)));
+  return json({ saldo, dana: data.dana || {}, banks: data.banks || [], riwayat: results, anggota, saldoReferral,
+    saldoJob: Math.max(0, saldo - saldoReferral),
+    referralTransactions: bonus.slice(0, 50).map(x => ({ ...x, status: 'masuk saldo' })) });
 }
 
 /* ---------- fee per tugas ---------- */
